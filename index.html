@@ -1,0 +1,1469 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>预质检补差看板</title>
+  <style>
+    :root {
+      --bg: #eef4f8;
+      --panel: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #dbe5ee;
+      --nav: #0f172a;
+      --cyan: #0ea5e9;
+      --blue: #2563eb;
+      --green: #059669;
+      --amber: #f59e0b;
+      --rose: #e11d48;
+      --shadow: 0 20px 56px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: radial-gradient(circle at top left, #f7f4ed 0, #eef8fb 36%, #eef4f8 100%);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 232px minmax(0, 1fr);
+      gap: 24px;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 24px;
+      height: calc(100vh - 48px);
+      border-radius: 28px;
+      background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+      color: #dbeafe;
+      padding: 22px 18px;
+      box-shadow: 0 22px 64px rgba(15, 23, 42, 0.28);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 34px;
+      padding: 0 2px;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 52px;
+      height: 52px;
+      border-radius: 18px;
+      background: #22c7f5;
+      color: #082f49;
+      font-weight: 800;
+    }
+
+    .brand strong { display: block; font-size: 18px; letter-spacing: 0.02em; }
+    .brand span { color: #94a3b8; font-size: 12px; letter-spacing: 0.24em; }
+
+    .nav button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 12px;
+      border: 0;
+      border-radius: 18px;
+      background: transparent;
+      color: #94a3b8;
+      cursor: pointer;
+      padding: 15px 16px;
+      text-align: left;
+      font-size: 16px;
+      font-weight: 650;
+    }
+
+    .nav button.active {
+      background: linear-gradient(90deg, rgba(34, 211, 238, 0.22), rgba(14, 165, 233, 0.08));
+      color: #67e8f9;
+      box-shadow: inset 4px 0 0 #22d3ee;
+    }
+
+    main { min-width: 0; }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 220px 220px;
+      gap: 12px;
+      align-items: stretch;
+      margin-bottom: 16px;
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .hero-title {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 2px;
+    }
+
+    .hero-icon {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      background: #0f172a;
+      color: #e0f2fe;
+      font-weight: 800;
+    }
+
+    h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+    .hero p { margin: 7px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+    .status-card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #f8fafc;
+      padding: 16px;
+    }
+
+    .status-card.good {
+      border-color: #bbf7d0;
+      background: #ecfdf5;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .status-card strong { font-size: 20px; }
+
+    .filters {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr repeat(4, minmax(140px, 1fr)) auto;
+      gap: 12px;
+      margin-bottom: 22px;
+      border-radius: 26px;
+      background: #122331;
+      padding: 18px;
+      color: white;
+      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
+    }
+
+    label { display: grid; gap: 8px; color: #94a3b8; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; }
+    select, input[type="date"], input[type="file"] {
+      width: 100%;
+      min-width: 0;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.08);
+      color: white;
+      outline: none;
+      padding: 11px 12px;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    select option { color: #0f172a; background: white; }
+    input[type="file"] { max-width: 190px; color: #dbeafe; }
+
+    .multi {
+      position: relative;
+      min-width: 0;
+    }
+
+    .multi-button {
+      display: flex;
+      width: 100%;
+      min-width: 0;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.08);
+      color: white;
+      cursor: pointer;
+      padding: 11px 12px;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    .multi-button span:first-child {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .multi-count {
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.18);
+      color: #a5f3fc;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .multi-menu {
+      position: absolute;
+      z-index: 20;
+      top: calc(100% + 8px);
+      left: 0;
+      display: none;
+      width: 100%;
+      min-width: 220px;
+      max-height: 280px;
+      overflow: auto;
+      border: 1px solid #dbe5ee;
+      border-radius: 16px;
+      background: #fff;
+      color: #0f172a;
+      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.24);
+      padding: 8px;
+    }
+
+    .multi.open .multi-menu { display: block; }
+
+    .multi-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 4px 4px 8px;
+      margin-bottom: 4px;
+    }
+
+    .multi-actions button,
+    .multi-option {
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .multi-actions button {
+      color: #0369a1;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .multi-option {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 10px;
+      border-radius: 12px;
+      padding: 9px 10px;
+      text-align: left;
+      color: #334155;
+    }
+
+    .multi-option:hover,
+    .multi-option.selected { background: #ecfeff; color: #0f172a; }
+
+    .check {
+      display: grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      flex: 0 0 auto;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      color: white;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .multi-option.selected .check {
+      border-color: #06b6d4;
+      background: #06b6d4;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .kpi {
+      min-height: 138px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--panel);
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.045);
+      padding: 18px;
+    }
+
+    .kpi .top { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+    .kpi-title { color: #64748b; font-size: 14px; }
+    .kpi-value { margin-top: 14px; font-size: 28px; font-weight: 760; letter-spacing: 0; }
+    .kpi-hint { margin-top: 14px; color: #64748b; font-size: 13px; }
+    .badge {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 15px;
+      color: white;
+      font-weight: 800;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.65fr);
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .spotlight-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .spotlight {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    .spotlight::after {
+      content: "";
+      position: absolute;
+      inset: auto -36px -56px auto;
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      background: rgba(14, 165, 233, 0.12);
+    }
+
+    .spotlight.amber::after { background: rgba(245, 158, 11, 0.14); }
+
+    .spotlight-title {
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .spotlight-name {
+      position: relative;
+      z-index: 1;
+      margin-top: 12px;
+      font-size: 24px;
+      font-weight: 780;
+      line-height: 1.25;
+    }
+
+    .spotlight-value {
+      position: relative;
+      z-index: 1;
+      margin-top: 12px;
+      font-size: 32px;
+      font-weight: 820;
+      letter-spacing: 0;
+    }
+
+    .spotlight-meta {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+      color: #475569;
+      font-size: 13px;
+    }
+
+    .spotlight-meta span {
+      border-radius: 999px;
+      background: #f1f5f9;
+      padding: 7px 10px;
+    }
+
+    .detail-table-wrap {
+      max-height: 360px;
+      overflow: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+    }
+
+    .detail-table-wrap table { min-width: 760px; }
+
+    .detail-table-wrap thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f8fafc;
+    }
+
+    .panel-tools {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .light-select {
+      min-width: 150px;
+      border: 1px solid #dbe5ee;
+      border-radius: 14px;
+      background: #fff;
+      color: #0f172a;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .compare-chart-wrap {
+      width: 100%;
+      height: 380px;
+      margin-top: 8px;
+    }
+
+    .line-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      margin-top: 14px;
+      color: #475569;
+      font-size: 13px;
+    }
+
+    .line-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .line-legend i {
+      width: 10px;
+      height: 10px;
+      flex: 0 0 auto;
+      border-radius: 999px;
+    }
+
+    .matrix-wrap {
+      max-height: 430px;
+      overflow: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+    }
+
+    .matrix-wrap table { min-width: 900px; }
+
+    .matrix-wrap thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f8fafc;
+    }
+
+    .matrix-wrap th:first-child,
+    .matrix-wrap td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background: #fff;
+    }
+
+    .matrix-wrap thead th:first-child {
+      z-index: 3;
+      background: #f8fafc;
+    }
+
+    .heat-cell {
+      border-radius: 10px;
+      background: rgba(245, 158, 11, var(--heat, 0));
+      padding: 7px 9px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+    }
+
+    .ai-summary {
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .ai-score {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 220px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #0f172a 0%, #15334a 100%);
+      color: white;
+      padding: 22px;
+    }
+
+    .ai-score-value {
+      margin-top: 18px;
+      font-size: 58px;
+      line-height: 1;
+      font-weight: 850;
+      letter-spacing: 0;
+    }
+
+    .ai-score small {
+      color: #bae6fd;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .ai-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .ai-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 20px;
+      background: #f8fafc;
+      padding: 16px;
+    }
+
+    .ai-card h3 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    .ai-card ol {
+      display: grid;
+      gap: 10px;
+      margin: 0;
+      padding-left: 20px;
+      color: #475569;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .ai-card li::marker {
+      color: #0ea5e9;
+      font-weight: 800;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      padding: 22px;
+      min-width: 0;
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+
+    h2 { margin: 0; font-size: 22px; }
+    .panel-sub { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .pill {
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 8px 12px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .chart-wrap { width: 100%; height: 330px; }
+    svg { width: 100%; height: 100%; overflow: visible; }
+    .axis { stroke: #e2e8f0; stroke-width: 1; }
+    .line-blue { fill: none; stroke: var(--blue); stroke-width: 3; }
+    .line-green { fill: none; stroke: var(--green); stroke-width: 3; }
+    .area { fill: url(#areaFill); }
+    .legend { display: flex; gap: 18px; color: #64748b; font-size: 13px; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+
+    .ranking { display: grid; gap: 10px; }
+    .rank-row {
+      border-radius: 16px;
+      background: #f8fafc;
+      padding: 12px;
+    }
+
+    .rank-main { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+    .rank-meta { margin-top: 6px; display: flex; justify-content: space-between; color: #64748b; font-size: 12px; }
+    .bar { height: 8px; margin-top: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+    .bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0ea5e9, #2563eb); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+    th { color: #64748b; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .empty { color: #64748b; border: 1px dashed #cbd5e1; border-radius: 18px; padding: 24px; text-align: center; }
+
+    @media (max-width: 1100px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      .nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .hero, .filters, .grid { grid-template-columns: 1fr; }
+      .spotlight-grid { grid-template-columns: 1fr; }
+      .ai-summary, .ai-grid { grid-template-columns: 1fr; }
+      .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      input[type="file"] { max-width: none; }
+    }
+
+    @media (max-width: 680px) {
+      .app { padding: 12px; }
+      .cards { grid-template-columns: 1fr; }
+      .nav { grid-template-columns: 1fr; }
+      .hero { padding: 14px; }
+      h1 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">BI</div>
+        <div>
+          <strong>PQA</strong>
+          <span>Dashboard</span>
+        </div>
+      </div>
+      <div class="nav">
+        <button class="active" type="button">首页总览</button>
+        <button type="button">预质检对比</button>
+        <button type="button">属性项分析</button>
+        <button type="button">AI 分析</button>
+        <button type="button">数据导入</button>
+      </div>
+    </aside>
+
+    <main>
+      <section class="hero">
+        <div class="hero-title">
+          <div class="hero-icon">Q</div>
+          <div>
+            <h1>预质检补差看板</h1>
+            <p>先用聚合数据快速看清补差触发、成功、金额趋势，后续可继续接入数据库或上传 Excel。</p>
+          </div>
+        </div>
+        <div class="status-card good">
+          <p class="eyebrow">Latest Data</p>
+          <strong id="latestDate">-</strong>
+        </div>
+        <div class="status-card">
+          <p class="eyebrow">Date Range</p>
+          <strong id="dateRange">-</strong>
+          <p id="rowCount" style="margin-top:6px">-</p>
+        </div>
+      </section>
+
+      <section class="filters">
+        <label>
+          日期起
+          <input id="startDate" type="date" />
+        </label>
+        <label>
+          日期止
+          <input id="endDate" type="date" />
+        </label>
+        <label>
+          质检类型
+          <div class="multi" id="inspectionType"></div>
+        </label>
+        <label>
+          渠道
+          <div class="multi" id="channel"></div>
+        </label>
+        <label>
+          属性归类
+          <div class="multi" id="diffGroup"></div>
+        </label>
+        <label>
+          补差状态
+          <div class="multi" id="compensationStatus"></div>
+        </label>
+        <label>
+          CSV 导入
+          <input id="csvFile" type="file" accept=".csv" />
+        </label>
+      </section>
+
+      <section class="cards" id="kpis"></section>
+
+      <section class="spotlight-grid" id="propertySpotlight"></section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Property Detail</p>
+            <h2>属性补差明细排行</h2>
+            <p class="panel-sub">按补差金额由高到低排序，随顶部筛选联动。</p>
+          </div>
+          <div class="pill" id="propertyDetailCount">- 项</div>
+        </div>
+        <div id="propertyDetailTable"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Amount Matrix</p>
+            <h2>属性补差金额矩阵表</h2>
+            <p class="panel-sub">按日期和属性交叉查看补差金额，颜色越深代表金额越高。</p>
+          </div>
+          <div class="pill" id="amountMatrixCount">-</div>
+        </div>
+        <div id="amountMatrix"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Accept Rate Matrix</p>
+            <h2>属性补差接受率矩阵表</h2>
+            <p class="panel-sub">按日期和属性交叉查看补差接受率，颜色越深代表接受率越高。</p>
+          </div>
+          <div class="pill" id="acceptRateMatrixCount">-</div>
+        </div>
+        <div id="acceptRateMatrix"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">AI Analysis</p>
+            <h2>AI 分析</h2>
+            <p class="panel-sub">基于当前筛选后的聚合数据自动生成规则版分析，后续可替换为真实大模型接口。</p>
+          </div>
+          <div class="pill" id="aiScope">-</div>
+        </div>
+        <div id="aiAnalysis"></div>
+      </section>
+
+      <section class="grid">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Trend</p>
+              <h2>补差触发率与成功率趋势</h2>
+              <p class="panel-sub">按日期聚合，随顶部筛选联动。</p>
+            </div>
+            <div class="pill" id="daysPill">- 天</div>
+          </div>
+          <div class="chart-wrap" id="trendChart"></div>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--blue)"></i>触发率</span>
+            <span><i class="dot" style="background:var(--green)"></i>成功率</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Channel</p>
+              <h2>渠道补差金额排行</h2>
+              <p class="panel-sub">默认展示金额 Top 6。</p>
+            </div>
+          </div>
+          <div class="ranking" id="channelRank"></div>
+        </div>
+      </section>
+
+      <section class="grid">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Inspection</p>
+              <h2>预质检 / 非预质检对比</h2>
+              <p class="panel-sub">用于判断预质检在补差触发和金额上的差异。</p>
+            </div>
+          </div>
+          <div id="inspectionTable"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Property</p>
+              <h2>属性归类排行</h2>
+              <p class="panel-sub">基于 diff_value_group。</p>
+            </div>
+          </div>
+          <div class="ranking" id="diffRank"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const sampleData = [
+      ["2026-05-25","预质检","01_OPT","手机","屏幕外观","屏幕外观","外观项",1860,214,126,36800],
+      ["2026-05-25","非预质检","01_OPT","手机","屏幕外观;边框背板","多项","外观项",1320,226,98,42100],
+      ["2026-05-26","预质检","02_C2B","手机","电池健康度","电池健康度","功能项",1720,188,116,31200],
+      ["2026-05-26","非预质检","02_C2B","手机","屏幕维修情况","屏幕维修情况","维修项",1180,198,92,38600],
+      ["2026-05-27","预质检","03_POP","平板","边框背板","边框背板","外观项",980,116,70,18800],
+      ["2026-05-27","非预质检","03_POP","平板","边框背板;屏幕外观","多项","外观项",760,134,52,24100],
+      ["2026-05-28","预质检","01_OPT","手机","充电功能","充电功能","功能项",1910,202,138,34600],
+      ["2026-05-28","非预质检","01_OPT","手机","后壳维修情况","后壳维修情况","维修项",1260,218,101,45300],
+      ["2026-05-29","预质检","02_C2B","手机","屏幕显示","屏幕显示","外观项",1690,176,120,28700],
+      ["2026-05-29","非预质检","02_C2B","手机","屏幕显示;边框背板","多项","外观项",1150,206,96,39800],
+      ["2026-05-30","预质检","03_POP","配件","外观瑕疵","外观瑕疵","外观项",900,96,61,14600],
+      ["2026-05-30","非预质检","03_POP","配件","外观瑕疵;功能异常","多项","功能项",710,122,48,20500],
+      ["2026-05-31","预质检","01_OPT","手机","屏幕外观","屏幕外观","外观项",2050,228,152,39100],
+      ["2026-05-31","非预质检","01_OPT","手机","屏幕外观;电池健康度","多项","外观项",1380,244,106,47200],
+      ["2026-06-01","预质检","02_C2B","手机","账号","账号","SKU项",1580,144,95,22100],
+      ["2026-06-01","非预质检","02_C2B","手机","账号;购买渠道","多项","SKU项",1110,178,82,31600],
+      ["2026-06-02","预质检","03_POP","平板","屏幕维修情况","屏幕维修情况","维修项",1020,126,74,21900],
+      ["2026-06-02","非预质检","03_POP","平板","屏幕维修情况;主板维修情况","多项","维修项",790,146,58,27900],
+      ["2026-06-03","预质检","01_OPT","手机","后摄拍摄功能","后摄拍摄功能","功能项",1980,196,132,33300],
+      ["2026-06-03","非预质检","01_OPT","手机","后摄拍摄功能;前摄拍摄功能","多项","功能项",1320,214,97,40700],
+      ["2026-05-26","预质检","01_OPT","手机","屏幕外观","屏幕外观","外观项",420,58,0,0,"取消补差"],
+      ["2026-05-27","非预质检","02_C2B","手机","屏幕维修情况","屏幕维修情况","维修项",360,66,0,0,"取消补差"],
+      ["2026-05-29","预质检","03_POP","平板","边框背板;屏幕外观","多项","外观项",280,48,0,0,"取消补差"],
+      ["2026-06-01","非预质检","01_OPT","手机","账号;购买渠道","多项","SKU项",310,55,0,0,"取消补差"],
+      ["2026-06-03","预质检","02_C2B","手机","电池健康度","电池健康度","功能项",390,61,0,0,"取消补差"]
+    ].map(row => ({
+      date: row[0],
+      inspection_type: row[1],
+      channel: row[2],
+      submit_product_category_name: row[3],
+      diff_value_names: row[4],
+      diff_value_group: row[5],
+      diff_name_names: row[6],
+      inspection_cnt: row[7],
+      compensation_trigger_cnt: row[8],
+      compensation_accept_cnt: row[9],
+      compensation_num: row[10],
+      compensation_status_name: row[11] || "补差成功"
+    }));
+
+    let data = sampleData;
+    const fields = ["date","inspection_type","channel","submit_product_category_name","diff_value_names","diff_value_group","diff_name_names","inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","compensation_status_name"];
+    const numericFields = ["inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num"];
+
+    const fmtNum = n => Math.round(n || 0).toLocaleString("zh-CN");
+    const fmtMoney = n => "¥" + Math.round(n || 0).toLocaleString("zh-CN");
+    const fmtRate = n => Number.isFinite(n) ? (n * 100).toFixed(2) + "%" : "0.00%";
+
+    const $ = id => document.getElementById(id);
+
+    function sum(rows, key) {
+      return rows.reduce((acc, row) => acc + (+row[key] || 0), 0);
+    }
+
+    function groupBy(rows, key) {
+      return rows.reduce((map, row) => {
+        const name = row[key] || "未填写";
+        if (!map[name]) map[name] = [];
+        map[name].push(row);
+        return map;
+      }, {});
+    }
+
+    function unique(key) {
+      return Array.from(new Set(data.map(row => row[key]).filter(Boolean))).sort();
+    }
+
+    function statusOptions() {
+      return Array.from(new Set(["补差成功", "取消补差", ...unique("compensation_status_name")]));
+    }
+
+    const multiState = {
+      inspectionType: [],
+      channel: [],
+      diffGroup: [],
+      compensationStatus: ["补差成功"]
+    };
+
+    function closeMultiMenus(exceptId) {
+      document.querySelectorAll(".multi").forEach(el => {
+        if (el.id !== exceptId) el.classList.remove("open");
+      });
+    }
+
+    function getMultiLabel(id, options) {
+      const selected = multiState[id];
+      if (!selected.length) return { text: "全部", count: "" };
+      if (selected.length <= 2) return { text: selected.join("、"), count: selected.length };
+      return { text: `已选 ${selected.length} 项`, count: selected.length };
+    }
+
+    function setMulti(id, options) {
+      const el = $(id);
+      multiState[id] = multiState[id].filter(value => options.includes(value));
+      const label = getMultiLabel(id, options);
+      el.innerHTML = `
+        <button class="multi-button" type="button">
+          <span>${label.text}</span>
+          <span>${label.count ? `<i class="multi-count">${label.count}</i>` : "⌄"}</span>
+        </button>
+        <div class="multi-menu">
+          <div class="multi-actions">
+            <button type="button" data-action="all">全部</button>
+            <button type="button" data-action="clear">清空</button>
+          </div>
+          ${options.map(value => {
+            const selected = multiState[id].includes(value);
+            return `
+              <button class="multi-option ${selected ? "selected" : ""}" type="button" data-value="${value}">
+                <span class="check">${selected ? "✓" : ""}</span>
+                <span>${value}</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      el.querySelector(".multi-button").addEventListener("click", event => {
+        event.stopPropagation();
+        const isOpen = el.classList.contains("open");
+        closeMultiMenus(id);
+        el.classList.toggle("open", !isOpen);
+      });
+
+      el.querySelectorAll("[data-action]").forEach(button => {
+        button.addEventListener("click", event => {
+          event.stopPropagation();
+          multiState[id] = [];
+          setMulti(id, options);
+          render();
+        });
+      });
+
+      el.querySelectorAll("[data-value]").forEach(button => {
+        button.addEventListener("click", event => {
+          event.stopPropagation();
+          const value = button.dataset.value;
+          multiState[id] = multiState[id].includes(value)
+            ? multiState[id].filter(item => item !== value)
+            : [...multiState[id], value];
+          setMulti(id, options);
+          render();
+        });
+      });
+    }
+
+    function initFilters() {
+      setMulti("inspectionType", unique("inspection_type"));
+      setMulti("channel", unique("channel"));
+      setMulti("diffGroup", unique("diff_value_group"));
+      if (!multiState.compensationStatus.length) multiState.compensationStatus = ["补差成功"];
+      setMulti("compensationStatus", statusOptions());
+      const dates = unique("date");
+      $("startDate").value = dates[0] || "";
+      $("endDate").value = dates[dates.length - 1] || "";
+    }
+
+    function filteredRows() {
+      const start = $("startDate").value;
+      const end = $("endDate").value;
+      const types = multiState.inspectionType;
+      const channels = multiState.channel;
+      const diffGroups = multiState.diffGroup;
+      const statuses = multiState.compensationStatus;
+      return data.filter(row =>
+        (!start || row.date >= start) &&
+        (!end || row.date <= end) &&
+        (!types.length || types.includes(row.inspection_type)) &&
+        (!channels.length || channels.includes(row.channel)) &&
+        (!diffGroups.length || diffGroups.includes(row.diff_value_group)) &&
+        (!statuses.length || statuses.includes(row.compensation_status_name || "补差成功"))
+      );
+    }
+
+    function metrics(rows) {
+      const inspection = sum(rows, "inspection_cnt");
+      const trigger = sum(rows, "compensation_trigger_cnt");
+      const accept = sum(rows, "compensation_accept_cnt");
+      const amount = sum(rows, "compensation_num");
+      return {
+        inspection,
+        trigger,
+        accept,
+        amount,
+        triggerRate: inspection ? trigger / inspection : 0,
+        acceptRate: trigger ? accept / trigger : 0,
+        avgAmount: accept ? amount / accept : 0
+      };
+    }
+
+    function renderKpis(rows) {
+      const m = metrics(rows);
+      const cards = [
+        ["质检量", fmtNum(m.inspection), `${fmtNum(rows.length)} 条聚合记录`, "#0f172a", "量"],
+        ["补差触发率", fmtRate(m.triggerRate), `触发 ${fmtNum(m.trigger)} 单`, "#2563eb", "触"],
+        ["补差成功率", fmtRate(m.acceptRate), `成功 ${fmtNum(m.accept)} 单`, "#059669", "成"],
+        ["补差金额", fmtMoney(m.amount), `单均 ${fmtMoney(m.avgAmount)}`, "#f59e0b", "¥"]
+      ];
+      $("kpis").innerHTML = cards.map(([title, value, hint, color, icon]) => `
+        <div class="kpi">
+          <div class="top">
+            <div class="kpi-title">${title}</div>
+            <div class="badge" style="background:${color}">${icon}</div>
+          </div>
+          <div class="kpi-value">${value}</div>
+          <div class="kpi-hint">${hint}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderTrend(rows) {
+      const grouped = groupBy(rows, "date");
+      const points = Object.keys(grouped).sort().map(date => {
+        const m = metrics(grouped[date]);
+        return { date, triggerRate: m.triggerRate, acceptRate: m.acceptRate };
+      });
+      $("daysPill").textContent = `共 ${points.length} 天`;
+      if (!points.length) {
+        $("trendChart").innerHTML = `<div class="empty">当前筛选范围暂无趋势数据</div>`;
+        return;
+      }
+
+      const w = 820, h = 300, left = 44, right = 16, top = 16, bottom = 34;
+      const innerW = w - left - right;
+      const innerH = h - top - bottom;
+      const x = i => left + (points.length === 1 ? innerW / 2 : i * innerW / (points.length - 1));
+      const y = v => top + (1 - Math.max(0, Math.min(1, v))) * innerH;
+      const path = key => points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(" ");
+      const areaPath = `M${x(0)},${y(points[0].triggerRate)} ${points.map((p,i)=>`L${x(i)},${y(p.triggerRate)}`).join(" ")} L${x(points.length-1)},${top+innerH} L${x(0)},${top+innerH} Z`;
+      const ticks = [0, .25, .5, .75, 1];
+      const xLabels = points.filter((_, i) => i === 0 || i === points.length - 1 || i % Math.ceil(points.length / 5) === 0);
+
+      $("trendChart").innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="areaFill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#2563eb" stop-opacity="0.16"></stop>
+              <stop offset="1" stop-color="#2563eb" stop-opacity="0"></stop>
+            </linearGradient>
+          </defs>
+          ${ticks.map(t => `<line class="axis" x1="${left}" x2="${w-right}" y1="${y(t)}" y2="${y(t)}"></line><text x="4" y="${y(t)+4}" font-size="12" fill="#64748b">${Math.round(t*100)}%</text>`).join("")}
+          <path class="area" d="${areaPath}"></path>
+          <path class="line-blue" d="${path("triggerRate")}"></path>
+          <path class="line-green" d="${path("acceptRate")}"></path>
+          ${xLabels.map(p => `<text x="${x(points.indexOf(p))-28}" y="${h-10}" font-size="12" fill="#64748b">${p.date.slice(5)}</text>`).join("")}
+        </svg>
+      `;
+    }
+
+    function renderRank(rows, key, targetId) {
+      const grouped = groupBy(rows, key);
+      const ranked = Object.keys(grouped).map(name => {
+        const m = metrics(grouped[name]);
+        return { name, ...m };
+      }).sort((a, b) => b.amount - a.amount).slice(0, 6);
+      const max = Math.max(...ranked.map(r => r.amount), 1);
+      $(targetId).innerHTML = ranked.length ? ranked.map(r => `
+        <div class="rank-row">
+          <div class="rank-main">
+            <span>${r.name}</span>
+            <span>${fmtMoney(r.amount)}</span>
+          </div>
+          <div class="rank-meta">
+            <span>触发率 ${fmtRate(r.triggerRate)}</span>
+            <span>成功率 ${fmtRate(r.acceptRate)}</span>
+          </div>
+          <div class="bar"><span style="width:${Math.max(3, r.amount / max * 100)}%"></span></div>
+        </div>
+      `).join("") : `<div class="empty">暂无排行数据</div>`;
+    }
+
+    function propertyStats(rows) {
+      const grouped = groupBy(rows, "diff_value_group");
+      return Object.keys(grouped).map(name => {
+        const groupRows = grouped[name];
+        const m = metrics(groupRows);
+        return {
+          name,
+          rowCount: groupRows.length,
+          ...m
+        };
+      });
+    }
+
+    function renderPropertySpotlight(rows) {
+      const stats = propertyStats(rows).filter(item => item.name !== "未填写");
+      if (!stats.length) {
+        $("propertySpotlight").innerHTML = `<div class="panel"><div class="empty">当前筛选范围暂无属性数据</div></div>`;
+        return;
+      }
+
+      const amountTop = [...stats].sort((a, b) => b.amount - a.amount)[0];
+      const triggerTop = [...stats].sort((a, b) => b.trigger - a.trigger)[0];
+      const card = (item, type) => {
+        const isAmount = type === "amount";
+        return `
+          <div class="spotlight ${isAmount ? "amber" : ""}">
+            <div class="spotlight-title">${isAmount ? "Top Compensation Amount" : "Top Compensation Volume"}</div>
+            <div class="spotlight-name">${item.name}</div>
+            <div class="spotlight-value">${isAmount ? fmtMoney(item.amount) : fmtNum(item.trigger) + " 单"}</div>
+            <div class="spotlight-meta">
+              <span>补差金额 ${fmtMoney(item.amount)}</span>
+              <span>触发 ${fmtNum(item.trigger)} 单</span>
+              <span>成功 ${fmtNum(item.accept)} 单</span>
+              <span>触发率 ${fmtRate(item.triggerRate)}</span>
+            </div>
+          </div>
+        `;
+      };
+
+      $("propertySpotlight").innerHTML = card(amountTop, "amount") + card(triggerTop, "trigger");
+    }
+
+    function renderPropertyDetail(rows) {
+      const stats = propertyStats(rows)
+        .filter(item => item.name !== "未填写")
+        .sort((a, b) => b.amount - a.amount || b.trigger - a.trigger);
+
+      $("propertyDetailCount").textContent = `${stats.length} 项`;
+      if (!stats.length) {
+        $("propertyDetailTable").innerHTML = `<div class="empty">当前筛选范围暂无属性明细</div>`;
+        return;
+      }
+
+      $("propertyDetailTable").innerHTML = `
+        <div class="detail-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>排名</th>
+                <th>属性</th>
+                <th class="num">补差金额</th>
+                <th class="num">补差量</th>
+                <th class="num">成功量</th>
+                <th class="num">质检量</th>
+                <th class="num">触发率</th>
+                <th class="num">成功率</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${stats.map((item, index) => `
+                <tr>
+                  <td>${index + 1}</td>
+                  <td>${item.name}</td>
+                  <td class="num">${fmtMoney(item.amount)}</td>
+                  <td class="num">${fmtNum(item.trigger)}</td>
+                  <td class="num">${fmtNum(item.accept)}</td>
+                  <td class="num">${fmtNum(item.inspection)}</td>
+                  <td class="num">${fmtRate(item.triggerRate)}</td>
+                  <td class="num">${fmtRate(item.acceptRate)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderAmountMatrix(rows) {
+      const stats = propertyStats(rows)
+        .filter(item => item.name !== "未填写")
+        .sort((a, b) => b.amount - a.amount || b.trigger - a.trigger)
+        .slice(0, 6);
+      const properties = stats.map(item => item.name);
+      const dates = Array.from(new Set(rows.map(row => row.date).filter(Boolean))).sort();
+
+      $("amountMatrixCount").textContent = `${dates.length} 天 / ${properties.length} 项`;
+      if (!dates.length || !properties.length) {
+        $("amountMatrix").innerHTML = `<div class="empty">当前筛选范围暂无补差金额矩阵数据</div>`;
+        return;
+      }
+
+      const matrix = dates.map(date => {
+        const cells = properties.map(name => {
+          const cellRows = rows.filter(row => row.date === date && (row.diff_value_group || "未填写") === name);
+          return metrics(cellRows).amount;
+        });
+        return { date, cells };
+      });
+      const maxAmount = Math.max(...matrix.flatMap(row => row.cells), 1);
+
+      $("amountMatrix").innerHTML = `
+        <div class="matrix-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th>
+                ${properties.map(name => `<th class="num">${name}</th>`).join("")}
+              </tr>
+            </thead>
+            <tbody>
+              ${matrix.map(row => `
+                <tr>
+                  <td>${row.date}</td>
+                  ${row.cells.map(value => {
+                    const heat = Math.min(0.34, value / maxAmount * 0.34);
+                    return `<td class="num"><div class="heat-cell" style="--heat:${heat.toFixed(3)}">${value ? fmtMoney(value) : "-"}</div></td>`;
+                  }).join("")}
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderAcceptRateMatrix(rows) {
+      const stats = propertyStats(rows)
+        .filter(item => item.name !== "未填写")
+        .sort((a, b) => b.amount - a.amount || b.trigger - a.trigger)
+        .slice(0, 6);
+      const properties = stats.map(item => item.name);
+      const dates = Array.from(new Set(rows.map(row => row.date).filter(Boolean))).sort();
+
+      $("acceptRateMatrixCount").textContent = `${dates.length} 天 / ${properties.length} 项`;
+      if (!dates.length || !properties.length) {
+        $("acceptRateMatrix").innerHTML = `<div class="empty">当前筛选范围暂无补差接受率矩阵数据</div>`;
+        return;
+      }
+
+      const matrix = dates.map(date => {
+        const cells = properties.map(name => {
+          const cellRows = rows.filter(row => row.date === date && (row.diff_value_group || "未填写") === name);
+          const m = metrics(cellRows);
+          return {
+            rate: m.acceptRate,
+            trigger: m.trigger,
+            accept: m.accept
+          };
+        });
+        return { date, cells };
+      });
+
+      $("acceptRateMatrix").innerHTML = `
+        <div class="matrix-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th>
+                ${properties.map(name => `<th class="num">${name}</th>`).join("")}
+              </tr>
+            </thead>
+            <tbody>
+              ${matrix.map(row => `
+                <tr>
+                  <td>${row.date}</td>
+                  ${row.cells.map(cell => {
+                    const heat = cell.trigger ? Math.min(0.34, cell.rate * 0.34) : 0;
+                    const label = cell.trigger ? fmtRate(cell.rate) : "-";
+                    const title = cell.trigger ? `成功 ${fmtNum(cell.accept)} / 触发 ${fmtNum(cell.trigger)}` : "无触发补差";
+                    return `<td class="num" title="${title}"><div class="heat-cell" style="--heat:${heat.toFixed(3)}">${label}</div></td>`;
+                  }).join("")}
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function topItems(rows, key, limit = 3) {
+      const grouped = groupBy(rows, key);
+      return Object.keys(grouped)
+        .map(name => ({ name, ...metrics(grouped[name]) }))
+        .sort((a, b) => b.amount - a.amount || b.trigger - a.trigger)
+        .slice(0, limit);
+    }
+
+    function trendDelta(rows) {
+      const dates = Array.from(new Set(rows.map(row => row.date).filter(Boolean))).sort();
+      if (dates.length < 2) return { triggerDelta: 0, amountDelta: 0, hasTrend: false };
+      const midpoint = Math.ceil(dates.length / 2);
+      const firstDates = new Set(dates.slice(0, midpoint));
+      const lastDates = new Set(dates.slice(midpoint));
+      const first = metrics(rows.filter(row => firstDates.has(row.date)));
+      const last = metrics(rows.filter(row => lastDates.has(row.date)));
+      return {
+        triggerDelta: last.triggerRate - first.triggerRate,
+        amountDelta: last.amount - first.amount,
+        hasTrend: true
+      };
+    }
+
+    function scoreStatus(score) {
+      if (score >= 85) return "健康";
+      if (score >= 70) return "需关注";
+      return "高风险";
+    }
+
+    function renderAIAnalysis(rows) {
+      $("aiScope").textContent = `${fmtNum(rows.length)} 条记录`;
+      if (!rows.length) {
+        $("aiAnalysis").innerHTML = `<div class="empty">当前筛选范围暂无可分析数据</div>`;
+        return;
+      }
+
+      const m = metrics(rows);
+      const propTop = topItems(rows, "diff_value_group", 3);
+      const channelTop = topItems(rows, "channel", 3);
+      const inspectionTop = topItems(rows, "inspection_type", 2);
+      const trend = trendDelta(rows);
+      const amountShare = propTop[0] && m.amount ? propTop[0].amount / m.amount : 0;
+      const triggerPenalty = Math.min(22, m.triggerRate * 100 * 0.9);
+      const acceptPenalty = Math.min(18, Math.max(0, 0.65 - m.acceptRate) * 100);
+      const concentrationPenalty = Math.min(14, amountShare * 18);
+      const trendPenalty = trend.hasTrend && trend.triggerDelta > 0 ? Math.min(10, trend.triggerDelta * 100) : 0;
+      const score = Math.max(0, Math.round(100 - triggerPenalty - acceptPenalty - concentrationPenalty - trendPenalty));
+      const trendText = trend.hasTrend
+        ? `后半段补差触发率较前半段${trend.triggerDelta >= 0 ? "上升" : "下降"} ${Math.abs(trend.triggerDelta * 100).toFixed(2)} 个百分点。`
+        : "当前日期样本较少，暂不判断趋势变化。";
+      const amountTrendText = trend.hasTrend
+        ? `后半段补差金额较前半段${trend.amountDelta >= 0 ? "增加" : "减少"} ${fmtMoney(Math.abs(trend.amountDelta))}。`
+        : "建议补充更多日期后再观察金额趋势。";
+
+      const summary = [
+        `当前筛选范围质检量 ${fmtNum(m.inspection)}，补差触发 ${fmtNum(m.trigger)} 单，触发率 ${fmtRate(m.triggerRate)}。`,
+        `补差成功 ${fmtNum(m.accept)} 单，成功率 ${fmtRate(m.acceptRate)}，累计补差金额 ${fmtMoney(m.amount)}。`,
+        trendText
+      ];
+      const drivers = [
+        propTop[0] ? `补差金额最高属性为「${propTop[0].name}」，金额 ${fmtMoney(propTop[0].amount)}，占当前总额 ${fmtRate(amountShare)}。` : "暂无属性维度驱动项。",
+        channelTop[0] ? `补差金额最高渠道为「${channelTop[0].name}」，金额 ${fmtMoney(channelTop[0].amount)}，触发率 ${fmtRate(channelTop[0].triggerRate)}。` : "暂无渠道维度驱动项。",
+        inspectionTop[0] ? `当前补差金额主要来自「${inspectionTop[0].name}」，金额 ${fmtMoney(inspectionTop[0].amount)}。` : "暂无质检类型维度驱动项。"
+      ];
+      const risks = [
+        m.triggerRate > 0.15 ? `补差触发率 ${fmtRate(m.triggerRate)} 偏高，建议优先复盘高频属性项。` : `补差触发率 ${fmtRate(m.triggerRate)} 暂未明显偏高。`,
+        m.acceptRate < 0.55 ? `补差成功率 ${fmtRate(m.acceptRate)} 偏低，可能存在补差依据、口径或举证材料问题。` : `补差成功率 ${fmtRate(m.acceptRate)} 相对稳定。`,
+        amountShare > 0.35 && propTop[0] ? `「${propTop[0].name}」金额占比过高，存在单一属性集中风险。` : "属性金额集中度暂未明显异常。",
+        amountTrendText
+      ];
+      const actions = [
+        propTop[0] ? `优先抽查「${propTop[0].name}」相关订单，核对补差原因、责任归属和审核口径。` : "先补充属性项数据，再做专项复盘。",
+        channelTop[0] ? `针对「${channelTop[0].name}」拆分预质检/非预质检表现，确认是否来自渠道结构变化。` : "补充渠道字段后再看渠道侧差异。",
+        "每周固定输出 Top 属性、Top 渠道和触发率趋势，形成可追踪的运营复盘节奏。"
+      ];
+
+      const list = items => items.map(item => `<li>${item}</li>`).join("");
+      $("aiAnalysis").innerHTML = `
+        <div class="ai-summary">
+          <div class="ai-score">
+            <div>
+              <p class="eyebrow" style="color:#7dd3fc">Health Score</p>
+              <div class="ai-score-value">${score}</div>
+              <small>/ 100 · ${scoreStatus(score)}</small>
+            </div>
+            <small>规则版评分：综合触发率、成功率、金额集中度和趋势变化计算。</small>
+          </div>
+          <div class="ai-grid">
+            <div class="ai-card"><h3>核心结论</h3><ol>${list(summary)}</ol></div>
+            <div class="ai-card"><h3>关键驱动</h3><ol>${list(drivers)}</ol></div>
+            <div class="ai-card"><h3>风险提醒</h3><ol>${list(risks)}</ol></div>
+            <div class="ai-card"><h3>建议动作</h3><ol>${list(actions)}</ol></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderInspectionTable(rows) {
+      const grouped = groupBy(rows, "inspection_type");
+      const ranked = Object.keys(grouped).map(name => ({ name, ...metrics(grouped[name]) }));
+      $("inspectionTable").innerHTML = ranked.length ? `
+        <table>
+          <thead>
+            <tr>
+              <th>类型</th><th class="num">质检量</th><th class="num">触发率</th><th class="num">成功率</th><th class="num">补差金额</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ranked.map(r => `
+              <tr>
+                <td>${r.name}</td>
+                <td class="num">${fmtNum(r.inspection)}</td>
+                <td class="num">${fmtRate(r.triggerRate)}</td>
+                <td class="num">${fmtRate(r.acceptRate)}</td>
+                <td class="num">${fmtMoney(r.amount)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      ` : `<div class="empty">暂无对比数据</div>`;
+    }
+
+    function renderHeader() {
+      const dates = unique("date");
+      $("latestDate").textContent = dates[dates.length - 1] || "-";
+      $("dateRange").textContent = dates.length ? `${dates[0]} ~ ${dates[dates.length - 1]}` : "-";
+      $("rowCount").textContent = `${fmtNum(data.length)} 条记录`;
+    }
+
+    function render() {
+      const rows = filteredRows();
+      renderHeader();
+      renderKpis(rows);
+      renderPropertySpotlight(rows);
+      renderPropertyDetail(rows);
+      renderAmountMatrix(rows);
+      renderAcceptRateMatrix(rows);
+      renderAIAnalysis(rows);
+      renderTrend(rows);
+      renderRank(rows, "channel", "channelRank");
+      renderRank(rows, "diff_value_group", "diffRank");
+      renderInspectionTable(rows);
+    }
+
+    function parseCsv(text) {
+      const lines = text.replace(/\r/g, "").split("\n").filter(line => line.trim());
+      if (lines.length < 2) return [];
+      const split = line => line.split(",").map(v => v.trim().replace(/^"|"$/g, ""));
+      const headers = split(lines[0]);
+      return lines.slice(1).map(line => {
+        const values = split(line);
+        const row = {};
+        headers.forEach((h, i) => row[h] = values[i]);
+        numericFields.forEach(key => row[key] = +row[key] || 0);
+        row.compensation_status_name = row.compensation_status_name || "补差成功";
+        return row;
+      }).filter(row => row.date);
+    }
+
+    ["startDate","endDate"].forEach(id => {
+      $(id).addEventListener("change", render);
+    });
+
+    document.addEventListener("click", () => closeMultiMenus());
+
+    $("csvFile").addEventListener("change", async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      const rows = parseCsv(text);
+      if (!rows.length) {
+        alert("没有解析到数据。请确认 CSV 表头包含 date 等字段。");
+        return;
+      }
+      data = rows;
+      initFilters();
+      render();
+    });
+
+    initFilters();
+    render();
+  </script>
+</body>
+</html>
