@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>数据上传模块</title>
+  <style>
+    :root {
+      --bg: #eef4f8;
+      --panel: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #dbe5ee;
+      --cyan: #22d3ee;
+      --blue: #2563eb;
+      --green: #059669;
+      --rose: #e11d48;
+      --shadow: 0 20px 56px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: radial-gradient(circle at top left, #f7f4ed 0, #eef8fb 36%, #eef4f8 100%);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 232px minmax(0, 1fr);
+      gap: 24px;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 24px;
+      height: calc(100vh - 48px);
+      border-radius: 28px;
+      background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+      color: #dbeafe;
+      padding: 22px 18px;
+      box-shadow: 0 22px 64px rgba(15, 23, 42, 0.28);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 34px;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 52px;
+      height: 52px;
+      border-radius: 18px;
+      background: #22c7f5;
+      color: #082f49;
+      font-weight: 800;
+    }
+
+    .brand strong { display: block; font-size: 18px; letter-spacing: 0.02em; }
+    .brand span { color: #94a3b8; font-size: 12px; letter-spacing: 0.24em; }
+
+    .nav { display: grid; gap: 4px; }
+    .nav a {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 12px;
+      border-radius: 18px;
+      color: #94a3b8;
+      padding: 15px 16px;
+      text-align: left;
+      font-size: 16px;
+      font-weight: 650;
+      text-decoration: none;
+    }
+
+    .nav a.active {
+      background: linear-gradient(90deg, rgba(34, 211, 238, 0.22), rgba(14, 165, 233, 0.08));
+      color: #67e8f9;
+      box-shadow: inset 4px 0 0 #22d3ee;
+    }
+
+    .nav a:hover { background: rgba(148, 163, 184, 0.08); color: #dbeafe; }
+    main { min-width: 0; }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 220px 260px;
+      gap: 12px;
+      align-items: stretch;
+      margin-bottom: 16px;
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .hero-title {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 2px;
+    }
+
+    .hero-icon {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      background: #0f172a;
+      color: #e0f2fe;
+      font-weight: 800;
+    }
+
+    h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+    .hero p { margin: 7px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+    .status-card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #f8fafc;
+      padding: 16px;
+    }
+
+    .status-card.good {
+      border-color: #bbf7d0;
+      background: #ecfdf5;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .status-card strong { font-size: 20px; }
+    .upload-shell {
+      border-radius: 26px;
+      background: #122331;
+      color: #e2e8f0;
+      padding: 16px;
+      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.16);
+      margin-bottom: 22px;
+    }
+
+    .upload-top,
+    .current-path {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 14px 16px;
+    }
+
+    .upload-top { margin-bottom: 12px; }
+    .upload-top h2 { margin: 0 0 6px; font-size: 16px; color: #f8fafc; }
+    .upload-top p { margin: 0; color: #94a3b8; font-size: 13px; line-height: 1.5; }
+    .count-pill {
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.24);
+      color: #e2e8f0;
+      padding: 8px 12px;
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .module-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .icon {
+      display: grid;
+      place-items: center;
+      width: 50px;
+      height: 50px;
+      flex: 0 0 auto;
+      border-radius: 18px;
+      background: #eef6ff;
+      color: #1d4ed8;
+      font-weight: 900;
+    }
+
+    h2 { margin: 0; font-size: 24px; }
+    .card p, .panel-sub { margin: 8px 0 0; color: #64748b; line-height: 1.6; font-size: 14px; }
+
+    .latest-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 22px;
+      background: #f8fafc;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+
+    .latest-title {
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .latest-name {
+      margin-top: 8px;
+      color: #1e293b;
+      font-weight: 800;
+      line-height: 1.35;
+      word-break: break-all;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .stat {
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+      padding: 12px;
+    }
+
+    .stat span { display: block; color: #94a3b8; font-size: 12px; margin-bottom: 7px; }
+    .stat strong { display: block; font-size: 17px; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #dbe5ee;
+      border-radius: 14px;
+      background: #fff;
+      color: #1e293b;
+      cursor: pointer;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .btn.primary { border-color: #0f172a; background: #0f172a; color: #fff; }
+    .btn.blue { border-color: #1d4ed8; background: #1d4ed8; color: #fff; }
+    .btn.danger { border-color: #fecdd3; background: #fff1f2; color: #e11d48; }
+
+    .history {
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+
+    .pill {
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 8px 12px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .history-list { display: grid; gap: 10px; }
+    .history-row {
+      display: grid;
+      grid-template-columns: 110px minmax(0, 1fr) 170px 100px;
+      gap: 14px;
+      align-items: center;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      background: #f8fafc;
+      padding: 14px 16px;
+    }
+
+    .history-type {
+      justify-self: start;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .history-name {
+      min-width: 0;
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-sub { margin-top: 4px; color: #94a3b8; font-size: 12px; }
+    .empty { color: #64748b; border: 1px dashed #cbd5e1; border-radius: 18px; padding: 24px; text-align: center; }
+
+    @media (max-width: 1100px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      .nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .hero, .module-grid { grid-template-columns: 1fr; }
+      .history-row { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 680px) {
+      .app { padding: 12px; }
+      .nav { grid-template-columns: 1fr; }
+      .hero { padding: 14px; }
+      .upload-top, .current-path, .card-head { align-items: flex-start; flex-direction: column; }
+      .stats { grid-template-columns: 1fr; }
+      h1 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">BI</div>
+        <div>
+          <strong>PQA</strong>
+          <span>Dashboard</span>
+        </div>
+      </div>
+      <nav class="nav">
+        <a href="index.html">首页总览</a>
+        <a href="index.html#comparison">预质检对比</a>
+        <a href="index.html#property">属性项分析</a>
+        <a href="index.html#ai">AI 分析</a>
+        <a class="active" href="upload.html">数据导入</a>
+      </nav>
+    </aside>
+
+    <main>
+      <section class="hero">
+        <div class="hero-title">
+          <div class="hero-icon">U</div>
+          <div>
+            <h1>数据上传模块</h1>
+            <p>单独管理补差看板数据上传、模板下载和导入记录。上传后首页会自动读取最新数据。</p>
+          </div>
+        </div>
+        <div class="status-card good">
+          <p class="eyebrow">Latest Import</p>
+          <strong id="latestImportDate">-</strong>
+        </div>
+        <div class="status-card">
+          <p class="eyebrow">Current Data</p>
+          <strong id="currentRows">0 条</strong>
+          <p id="currentRange" style="margin-top:6px">-</p>
+        </div>
+      </section>
+
+      <section class="upload-shell">
+        <div class="upload-top">
+          <div>
+            <h2>数据导入与记录区</h2>
+            <p>新格式 Excel 在这里统一导入，系统会自动映射字段、聚合指标，并保留每次导入记录。</p>
+          </div>
+          <div class="count-pill" id="importTotalCount">0 条导入记录</div>
+        </div>
+        <div class="current-path">
+          <strong>当前路径</strong>
+          <span id="currentDataPath">尚未导入</span>
+        </div>
+      </section>
+
+      <section class="module-grid">
+        <div class="card">
+          <div class="card-head">
+            <div class="icon">表</div>
+            <div>
+              <h2>补差看板数据</h2>
+              <p>用于首页、渠道分析、属性项分析和 AI 分析。支持以后固定格式的 Excel 文件。</p>
+            </div>
+          </div>
+          <div class="latest-box">
+            <div class="latest-title">Latest File</div>
+            <div class="latest-name" id="latestImportFile">尚未导入文件</div>
+            <div class="stats">
+              <div class="stat"><span>导入批次</span><strong id="importBatchCount">0 次</strong></div>
+              <div class="stat"><span>最新时间</span><strong id="latestImportTime">-</strong></div>
+              <div class="stat"><span>当前记录</span><strong id="latestImportRows">0 条</strong></div>
+            </div>
+            <p id="latestImportNote">导入后会显示解析行数、聚合记录数和日期范围。</p>
+          </div>
+          <div class="actions">
+            <button class="btn primary" type="button" id="importDataBtn">导入补差数据</button>
+            <button class="btn" type="button" id="downloadTemplateBtn">下载模板</button>
+            <button class="btn danger" type="button" id="clearDataBtn">清空导入数据</button>
+          </div>
+          <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" hidden />
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="icon">字</div>
+            <div>
+              <h2>字段标准</h2>
+              <p>当前版本按固定字段识别：退货结束日期、补差状态、补差节点、在线变动属性、审核人员等。</p>
+            </div>
+          </div>
+          <div class="latest-box">
+            <div class="latest-title">Required Fields</div>
+            <div class="latest-name">以后导出的 Excel 保持这些表头即可直接导入</div>
+            <div class="stats">
+              <div class="stat"><span>日期字段</span><strong>退货结束日期</strong></div>
+              <div class="stat"><span>状态字段</span><strong>补差状态</strong></div>
+              <div class="stat"><span>金额字段</span><strong>补差金额</strong></div>
+            </div>
+            <p>“取消补差”严格通过补差状态识别；属性多项会自动归类为“多项”。</p>
+          </div>
+          <div class="actions">
+            <a class="btn blue" href="index.html">返回看板</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="history">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Import History</p>
+            <h2>导入记录</h2>
+            <p class="panel-sub">记录每次导入的文件、时间和解析后的聚合记录数。</p>
+          </div>
+          <div class="pill" id="historyCount">共 0 次</div>
+        </div>
+        <div class="history-list" id="importHistory"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="./xlsx.full.min.js"></script>
+  <script>
+    const dataStorageKey = "preInspectionCompensationDataset";
+    const metaStorageKey = "preInspectionCompensationImportMeta";
+    const importHistoryKey = "preInspectionCompensationImportHistory";
+    const fields = ["date","inspection_type","channel","submit_product_category_name","diff_value_names","diff_value_group","diff_name_names","inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","compensation_status_name"];
+    const numericFields = ["inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num"];
+    const $ = id => document.getElementById(id);
+    const fmtNum = n => Math.round(n || 0).toLocaleString("zh-CN");
+    const fmtDateTime = date => {
+      const pad = n => String(n).padStart(2, "0");
+      return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    };
+
+    function cleanValue(value) {
+      const text = value == null ? "" : String(value).trim();
+      return text === "(NULL)" || text.toLowerCase() === "null" ? "" : text;
+    }
+
+    function normalizeDate(value) {
+      const text = cleanValue(value);
+      if (!text) return "";
+      if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(text)) {
+        const [year, month, day] = text.split("-");
+        return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+      }
+      if (/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(text)) {
+        const [year, month, day] = text.split("/");
+        return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+      }
+      const date = new Date(text);
+      if (!Number.isNaN(date.getTime())) return date.toISOString().slice(0, 10);
+      return text;
+    }
+
+    function normalizeChannel(value) {
+      const text = cleanValue(value);
+      if (text.includes("OPT")) return "01_OPT";
+      if (text.includes("C2B")) return "02_C2B";
+      if (text.includes("POP")) return "03_POP";
+      return text ? "04_其他" : "未填写";
+    }
+
+    function normalizeCompensationStatus(value) {
+      const text = cleanValue(value);
+      if (!text) return "未补差";
+      if (text.includes("取消补差")) return "取消补差";
+      if (text.includes("补差成功")) return "补差成功";
+      return text;
+    }
+
+    function normalizeInspectionType(firstObserver, secondObserver) {
+      const first = cleanValue(firstObserver);
+      const second = cleanValue(secondObserver);
+      const isHuman = name => name && name !== "系统";
+      return isHuman(first) || isHuman(second) ? "预质检" : "非预质检";
+    }
+
+    function diffValueGroup(value) {
+      const text = cleanValue(value);
+      if (!text) return "未填写";
+      return text.includes(";") || text.includes("；") ? "多项" : text;
+    }
+
+    function makeAggKey(row) {
+      return [
+        row.date,
+        row.inspection_type,
+        row.channel,
+        row.submit_product_category_name,
+        row.diff_value_names,
+        row.diff_value_group,
+        row.diff_name_names,
+        row.compensation_status_name
+      ].join("||");
+    }
+
+    function aggregateRows(rows) {
+      const grouped = {};
+      rows.forEach(row => {
+        if (!row.date) return;
+        const key = makeAggKey(row);
+        if (!grouped[key]) {
+          grouped[key] = {
+            date: row.date,
+            inspection_type: row.inspection_type || "未填写",
+            channel: row.channel || "未填写",
+            submit_product_category_name: row.submit_product_category_name || "未填写",
+            diff_value_names: row.diff_value_names || "",
+            diff_value_group: row.diff_value_group || "未填写",
+            diff_name_names: row.diff_name_names || "",
+            inspection_cnt: 0,
+            compensation_trigger_cnt: 0,
+            compensation_accept_cnt: 0,
+            compensation_num: 0,
+            compensation_status_name: row.compensation_status_name || "未补差"
+          };
+        }
+        grouped[key].inspection_cnt += +row.inspection_cnt || 0;
+        grouped[key].compensation_trigger_cnt += +row.compensation_trigger_cnt || 0;
+        grouped[key].compensation_accept_cnt += +row.compensation_accept_cnt || 0;
+        grouped[key].compensation_num += +row.compensation_num || 0;
+      });
+      return Object.values(grouped);
+    }
+
+    function toStandardRows(rows) {
+      if (!rows.length) return [];
+      const hasDashboardFields = fields.every(field => Object.prototype.hasOwnProperty.call(rows[0], field));
+      if (hasDashboardFields) {
+        return rows.map(row => {
+          const standard = {};
+          fields.forEach(field => standard[field] = cleanValue(row[field]));
+          numericFields.forEach(key => standard[key] = +standard[key] || 0);
+          standard.date = normalizeDate(standard.date);
+          standard.compensation_status_name = normalizeCompensationStatus(standard.compensation_status_name);
+          standard.diff_value_group = standard.diff_value_group || diffValueGroup(standard.diff_value_names);
+          return standard;
+        }).filter(row => row.date);
+      }
+
+      const detailRows = rows.map(row => {
+        const date = normalizeDate(row["退货结束日期"]);
+        const status = normalizeCompensationStatus(row["补差状态"]);
+        const stage = cleanValue(row["补差节点"]);
+        const amount = +cleanValue(row["补差金额"]) || 0;
+        const isCompensationStage = stage !== "实物审核";
+        const isTriggered = status !== "未补差" && isCompensationStage;
+        const isAccepted = status === "补差成功" && isCompensationStage;
+        const diffValueNames = cleanValue(row["在线变动属性值-终态"]);
+        return {
+          date,
+          inspection_type: normalizeInspectionType(row["第一次在线审核人员"], row["第二次在线审核人员"]),
+          channel: normalizeChannel(row["退损归属"]),
+          submit_product_category_name: cleanValue(row["提交品类"]) || "未填写",
+          diff_value_names: diffValueNames,
+          diff_value_group: diffValueGroup(diffValueNames),
+          diff_name_names: cleanValue(row["在线变动属性名-终态"]),
+          inspection_cnt: 1,
+          compensation_trigger_cnt: isTriggered ? 1 : 0,
+          compensation_accept_cnt: isAccepted ? 1 : 0,
+          compensation_num: isTriggered ? amount : 0,
+          compensation_status_name: status
+        };
+      });
+      return aggregateRows(detailRows);
+    }
+
+    function parseCsv(text) {
+      const lines = text.replace(/\r/g, "").split("\n").filter(line => line.trim());
+      if (lines.length < 2) return { rows: [], rawRows: 0 };
+      const split = line => line.split(",").map(v => v.trim().replace(/^"|"$/g, ""));
+      const headers = split(lines[0]);
+      const rawRows = lines.slice(1).map(line => {
+        const values = split(line);
+        const row = {};
+        headers.forEach((h, i) => row[h] = values[i]);
+        return row;
+      });
+      return { rows: toStandardRows(rawRows), rawRows: rawRows.length };
+    }
+
+    async function parseWorkbook(file) {
+      if (!window.XLSX) {
+        alert("Excel 解析组件没有加载成功，请确认 xlsx.full.min.js 和 upload.html 在同一文件夹。");
+        return { rows: [], rawRows: 0 };
+      }
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const refs = Object.keys(sheet).filter(key => !key.startsWith("!"));
+      if (refs.length) {
+        const range = {
+          s: { r: Number.POSITIVE_INFINITY, c: Number.POSITIVE_INFINITY },
+          e: { r: 0, c: 0 }
+        };
+        refs.forEach(ref => {
+          const cell = XLSX.utils.decode_cell(ref);
+          range.s.r = Math.min(range.s.r, cell.r);
+          range.s.c = Math.min(range.s.c, cell.c);
+          range.e.r = Math.max(range.e.r, cell.r);
+          range.e.c = Math.max(range.e.c, cell.c);
+        });
+        sheet["!ref"] = XLSX.utils.encode_range({ s: range.s, e: range.e });
+      }
+      const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: false });
+      return { rows: toStandardRows(rawRows), rawRows: rawRows.length };
+    }
+
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(importHistoryKey) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(history) {
+      localStorage.setItem(importHistoryKey, JSON.stringify(history.slice(0, 30)));
+    }
+
+    function loadMeta() {
+      try {
+        return JSON.parse(localStorage.getItem(metaStorageKey) || "null");
+      } catch {
+        return null;
+      }
+    }
+
+    function render() {
+      const history = loadHistory();
+      const meta = loadMeta();
+      $("importTotalCount").textContent = `${fmtNum(history.length)} 条导入记录`;
+      $("latestImportDate").textContent = meta ? meta.time.split(" ")[0] : "-";
+      $("currentRows").textContent = meta ? `${fmtNum(meta.rows)} 条` : "0 条";
+      $("currentRange").textContent = meta && meta.dateRange ? meta.dateRange : "-";
+      $("currentDataPath").textContent = meta ? meta.fileName : "尚未导入";
+      $("latestImportFile").textContent = meta ? meta.fileName : "尚未导入文件";
+      $("importBatchCount").textContent = `${fmtNum(history.length)} 次`;
+      $("latestImportTime").textContent = meta ? meta.time : "-";
+      $("latestImportRows").textContent = meta ? `${fmtNum(meta.rows)} 条` : "0 条";
+      $("latestImportNote").textContent = meta
+        ? `最近解析 ${fmtNum(meta.rawRows)} 行，聚合为 ${fmtNum(meta.rows)} 条，日期范围 ${meta.dateRange || "日期缺失"}。`
+        : "导入后会显示解析行数、聚合记录数和日期范围。";
+      $("historyCount").textContent = `共 ${fmtNum(history.length)} 次`;
+      $("importHistory").innerHTML = history.length ? history.map(item => `
+        <div class="history-row">
+          <div class="history-type">补差数据</div>
+          <div>
+            <div class="history-name">${item.fileName}</div>
+            <div class="history-sub">${item.source || "Excel import"} · ${item.dateRange || "日期缺失"}</div>
+          </div>
+          <div>${item.time}</div>
+          <div>${fmtNum(item.rows)} 条</div>
+        </div>
+      `).join("") : `<div class="empty">暂无导入记录</div>`;
+    }
+
+    function recordImport(file, rows, rawRows) {
+      const dates = Array.from(new Set(rows.map(row => row.date).filter(Boolean))).sort();
+      const meta = {
+        fileName: file.name,
+        time: fmtDateTime(new Date()),
+        rawRows,
+        rows: rows.length,
+        dateRange: dates.length ? `${dates[0]} ~ ${dates[dates.length - 1]}` : "",
+        source: file.name.toLowerCase().endsWith(".csv") ? "CSV import" : "Excel import"
+      };
+      localStorage.setItem(dataStorageKey, JSON.stringify(rows));
+      localStorage.setItem(metaStorageKey, JSON.stringify(meta));
+      saveHistory([meta, ...loadHistory()]);
+      render();
+    }
+
+    function downloadTemplate() {
+      const headers = [
+        "退货结束日期",
+        "提交品类",
+        "提交品牌",
+        "在线变动属性值-终态",
+        "在线变动属性名-终态",
+        "退损归属",
+        "补差状态",
+        "补差节点",
+        "回收商id",
+        "第一次在线审核人员",
+        "第二次在线审核人员",
+        "补差金额"
+      ];
+      const example = [
+        "2026-07-13",
+        "手机",
+        "苹果",
+        "屏幕有划痕",
+        "屏幕外观",
+        "C2B-大区",
+        "取消补差",
+        "在线审核",
+        "8779181",
+        "张雪",
+        "",
+        "13"
+      ];
+      const csv = "\ufeff" + headers.join(",") + "\n" + example.join(",");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "pre_inspection_compensation_template.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    $("importDataBtn").addEventListener("click", () => $("fileInput").click());
+    $("downloadTemplateBtn").addEventListener("click", downloadTemplate);
+    $("clearDataBtn").addEventListener("click", () => {
+      if (!confirm("确认清空上传数据和导入记录吗？")) return;
+      localStorage.removeItem(dataStorageKey);
+      localStorage.removeItem(metaStorageKey);
+      localStorage.removeItem(importHistoryKey);
+      render();
+    });
+
+    $("fileInput").addEventListener("change", async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const ext = file.name.split(".").pop().toLowerCase();
+      const parsed = ext === "xlsx" || ext === "xls"
+        ? await parseWorkbook(file)
+        : parseCsv(await file.text());
+      if (!parsed.rows.length) {
+        alert("没有解析到数据。请确认文件包含退货结束日期，或使用看板标准字段。");
+        return;
+      }
+      recordImport(file, parsed.rows, parsed.rawRows);
+      event.target.value = "";
+    });
+
+    render();
+  </script>
+</body>
+</html>

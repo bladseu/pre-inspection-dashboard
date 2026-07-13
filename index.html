@@ -85,10 +85,29 @@
       font-weight: 650;
     }
 
+    .nav a {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 12px;
+      border-radius: 18px;
+      color: #94a3b8;
+      padding: 15px 16px;
+      text-align: left;
+      font-size: 16px;
+      font-weight: 650;
+      text-decoration: none;
+    }
+
     .nav button.active {
       background: linear-gradient(90deg, rgba(34, 211, 238, 0.22), rgba(14, 165, 233, 0.08));
       color: #67e8f9;
       box-shadow: inset 4px 0 0 #22d3ee;
+    }
+
+    .nav a:hover {
+      background: rgba(148, 163, 184, 0.08);
+      color: #dbeafe;
     }
 
     main { min-width: 0; }
@@ -184,6 +203,8 @@
       gap: 18px;
       margin-bottom: 22px;
     }
+
+    .dashboard-page .import-module { display: none; }
 
     .import-path {
       border-radius: 26px;
@@ -868,7 +889,7 @@
     }
   </style>
 </head>
-<body>
+<body class="dashboard-page">
   <div class="app">
     <aside class="sidebar">
       <div class="brand">
@@ -883,7 +904,7 @@
         <button type="button">预质检对比</button>
         <button type="button">属性项分析</button>
         <button type="button">AI 分析</button>
-        <button type="button">数据导入</button>
+        <a href="upload.html">数据导入</a>
       </div>
     </aside>
 
@@ -1169,6 +1190,8 @@
       dateRange: "2026-05-25 ~ 2026-06-03",
       source: "Sample data"
     };
+    const dataStorageKey = "preInspectionCompensationDataset";
+    const metaStorageKey = "preInspectionCompensationImportMeta";
     const importHistoryKey = "preInspectionCompensationImportHistory";
     const fields = ["date","inspection_type","channel","submit_product_category_name","diff_value_names","diff_value_group","diff_name_names","inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","compensation_status_name"];
     const numericFields = ["inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num"];
@@ -1734,6 +1757,26 @@
       localStorage.setItem(importHistoryKey, JSON.stringify(history.slice(0, 30)));
     }
 
+    function loadStoredDataset() {
+      try {
+        const savedData = JSON.parse(localStorage.getItem(dataStorageKey) || "null");
+        const savedMeta = JSON.parse(localStorage.getItem(metaStorageKey) || "null");
+        if (Array.isArray(savedData) && savedData.length) {
+          data = savedData;
+          currentImportMeta = savedMeta || {
+            fileName: "最近上传数据",
+            time: "-",
+            rawRows: savedData.length,
+            rows: savedData.length,
+            dateRange: "",
+            source: "Local upload"
+          };
+        }
+      } catch {
+        data = sampleData;
+      }
+    }
+
     function renderImportModule() {
       const history = loadImportHistory();
       $("importTotalCount").textContent = `${fmtNum(history.length)} 条导入记录`;
@@ -1972,6 +2015,8 @@
       currentImportMeta = meta;
       const history = [meta, ...loadImportHistory()];
       saveImportHistory(history);
+      localStorage.setItem(dataStorageKey, JSON.stringify(rows));
+      localStorage.setItem(metaStorageKey, JSON.stringify(meta));
     }
 
     function downloadTemplate() {
@@ -2024,6 +2069,8 @@
     $("clearDataBtn").addEventListener("click", () => {
       if (!confirm("确认清空导入记录并恢复示例数据吗？")) return;
       localStorage.removeItem(importHistoryKey);
+      localStorage.removeItem(dataStorageKey);
+      localStorage.removeItem(metaStorageKey);
       data = sampleData;
       currentImportMeta = {
         fileName: "示例数据",
@@ -2057,6 +2104,7 @@
       event.target.value = "";
     });
 
+    loadStoredDataset();
     initFilters();
     render();
   </script>
