@@ -1010,7 +1010,7 @@
         amount,
         triggerRate: inspection ? trigger / inspection : 0,
         acceptRate: trigger ? accept / trigger : 0,
-        avgAmount: accept ? amount / accept : 0
+        avgAmount: (accept || trigger) ? amount / (accept || trigger) : 0
       };
     }
 
@@ -1457,6 +1457,14 @@
       return text ? "04_其他" : "未填写";
     }
 
+    function normalizeCompensationStatus(value) {
+      const text = cleanValue(value);
+      if (!text) return "未补差";
+      if (text.includes("取消补差")) return "取消补差";
+      if (text.includes("补差成功")) return "补差成功";
+      return text;
+    }
+
     function normalizeInspectionType(firstObserver, secondObserver) {
       const first = cleanValue(firstObserver);
       const second = cleanValue(secondObserver);
@@ -1521,7 +1529,7 @@
           fields.forEach(field => standard[field] = cleanValue(row[field]));
           numericFields.forEach(key => standard[key] = +standard[key] || 0);
           standard.date = normalizeDate(standard.date);
-          standard.compensation_status_name = standard.compensation_status_name || "未补差";
+          standard.compensation_status_name = normalizeCompensationStatus(standard.compensation_status_name);
           standard.diff_value_group = standard.diff_value_group || diffValueGroup(standard.diff_value_names);
           return standard;
         }).filter(row => row.date);
@@ -1529,11 +1537,11 @@
 
       const detailRows = rows.map(row => {
         const date = normalizeDate(row["退货结束日期"]);
-        const status = cleanValue(row["补差状态"]);
+        const status = normalizeCompensationStatus(row["补差状态"]);
         const stage = cleanValue(row["补差节点"]);
         const amount = +cleanValue(row["补差金额"]) || 0;
         const isCompensationStage = stage !== "实物审核";
-        const isTriggered = !!status && isCompensationStage;
+        const isTriggered = status !== "未补差" && isCompensationStage;
         const isAccepted = status === "补差成功" && isCompensationStage;
         const diffValueNames = cleanValue(row["在线变动属性值-终态"]);
         return {
@@ -1547,8 +1555,8 @@
           inspection_cnt: 1,
           compensation_trigger_cnt: isTriggered ? 1 : 0,
           compensation_accept_cnt: isAccepted ? 1 : 0,
-          compensation_num: isAccepted ? amount : 0,
-          compensation_status_name: status || "未补差"
+          compensation_num: isTriggered ? amount : 0,
+          compensation_status_name: status
         };
       });
       return aggregateRows(detailRows);
