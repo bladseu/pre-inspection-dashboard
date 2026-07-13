@@ -709,8 +709,8 @@
           <div class="multi" id="compensationStatus"></div>
         </label>
         <label>
-          CSV 导入
-          <input id="csvFile" type="file" accept=".csv" />
+          Excel / CSV 导入
+          <input id="csvFile" type="file" accept=".xlsx,.xls,.csv" />
         </label>
       </section>
 
@@ -821,6 +821,7 @@
     </main>
   </div>
 
+  <script src="./xlsx.full.min.js"></script>
   <script>
     const sampleData = [
       ["2026-05-25","预质检","01_OPT","手机","屏幕外观","屏幕外观","外观项",1860,214,126,36800],
@@ -1427,19 +1428,173 @@
       renderInspectionTable(rows);
     }
 
+    function cleanValue(value) {
+      const text = value == null ? "" : String(value).trim();
+      return text === "(NULL)" || text.toLowerCase() === "null" ? "" : text;
+    }
+
+    function normalizeDate(value) {
+      const text = cleanValue(value);
+      if (!text) return "";
+      if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(text)) {
+        const [year, month, day] = text.split("-");
+        return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+      }
+      if (/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(text)) {
+        const [year, month, day] = text.split("/");
+        return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+      }
+      const date = new Date(text);
+      if (!Number.isNaN(date.getTime())) return date.toISOString().slice(0, 10);
+      return text;
+    }
+
+    function normalizeChannel(value) {
+      const text = cleanValue(value);
+      if (text.includes("OPT")) return "01_OPT";
+      if (text.includes("C2B")) return "02_C2B";
+      if (text.includes("POP")) return "03_POP";
+      return text ? "04_其他" : "未填写";
+    }
+
+    function normalizeInspectionType(firstObserver, secondObserver) {
+      const first = cleanValue(firstObserver);
+      const second = cleanValue(secondObserver);
+      const isHuman = name => name && name !== "系统";
+      return isHuman(first) || isHuman(second) ? "预质检" : "非预质检";
+    }
+
+    function diffValueGroup(value) {
+      const text = cleanValue(value);
+      if (!text) return "未填写";
+      return text.includes(";") || text.includes("；") ? "多项" : text;
+    }
+
+    function makeAggKey(row) {
+      return [
+        row.date,
+        row.inspection_type,
+        row.channel,
+        row.submit_product_category_name,
+        row.diff_value_names,
+        row.diff_value_group,
+        row.diff_name_names,
+        row.compensation_status_name
+      ].join("||");
+    }
+
+    function aggregateRows(rows) {
+      const grouped = {};
+      rows.forEach(row => {
+        if (!row.date) return;
+        const key = makeAggKey(row);
+        if (!grouped[key]) {
+          grouped[key] = {
+            date: row.date,
+            inspection_type: row.inspection_type || "未填写",
+            channel: row.channel || "未填写",
+            submit_product_category_name: row.submit_product_category_name || "未填写",
+            diff_value_names: row.diff_value_names || "",
+            diff_value_group: row.diff_value_group || "未填写",
+            diff_name_names: row.diff_name_names || "",
+            inspection_cnt: 0,
+            compensation_trigger_cnt: 0,
+            compensation_accept_cnt: 0,
+            compensation_num: 0,
+            compensation_status_name: row.compensation_status_name || "未补差"
+          };
+        }
+        grouped[key].inspection_cnt += +row.inspection_cnt || 0;
+        grouped[key].compensation_trigger_cnt += +row.compensation_trigger_cnt || 0;
+        grouped[key].compensation_accept_cnt += +row.compensation_accept_cnt || 0;
+        grouped[key].compensation_num += +row.compensation_num || 0;
+      });
+      return Object.values(grouped);
+    }
+
+    function toStandardRows(rows) {
+      if (!rows.length) return [];
+      const hasDashboardFields = fields.every(field => Object.prototype.hasOwnProperty.call(rows[0], field));
+      if (hasDashboardFields) {
+        return rows.map(row => {
+          const standard = {};
+          fields.forEach(field => standard[field] = cleanValue(row[field]));
+          numericFields.forEach(key => standard[key] = +standard[key] || 0);
+          standard.date = normalizeDate(standard.date);
+          standard.compensation_status_name = standard.compensation_status_name || "未补差";
+          standard.diff_value_group = standard.diff_value_group || diffValueGroup(standard.diff_value_names);
+          return standard;
+        }).filter(row => row.date);
+      }
+
+      const detailRows = rows.map(row => {
+        const date = normalizeDate(row["退货结束日期"]);
+        const status = cleanValue(row["补差状态"]);
+        const stage = cleanValue(row["补差节点"]);
+        const amount = +cleanValue(row["补差金额"]) || 0;
+        const isCompensationStage = stage !== "实物审核";
+        const isTriggered = !!status && isCompensationStage;
+        const isAccepted = status === "补差成功" && isCompensationStage;
+        const diffValueNames = cleanValue(row["在线变动属性值-终态"]);
+        return {
+          date,
+          inspection_type: normalizeInspectionType(row["第一次在线审核人员"], row["第二次在线审核人员"]),
+          channel: normalizeChannel(row["退损归属"]),
+          submit_product_category_name: cleanValue(row["提交品类"]) || "未填写",
+          diff_value_names: diffValueNames,
+          diff_value_group: diffValueGroup(diffValueNames),
+          diff_name_names: cleanValue(row["在线变动属性名-终态"]),
+          inspection_cnt: 1,
+          compensation_trigger_cnt: isTriggered ? 1 : 0,
+          compensation_accept_cnt: isAccepted ? 1 : 0,
+          compensation_num: isAccepted ? amount : 0,
+          compensation_status_name: status || "未补差"
+        };
+      });
+      return aggregateRows(detailRows);
+    }
+
     function parseCsv(text) {
       const lines = text.replace(/\r/g, "").split("\n").filter(line => line.trim());
       if (lines.length < 2) return [];
       const split = line => line.split(",").map(v => v.trim().replace(/^"|"$/g, ""));
       const headers = split(lines[0]);
-      return lines.slice(1).map(line => {
+      return toStandardRows(lines.slice(1).map(line => {
         const values = split(line);
         const row = {};
         headers.forEach((h, i) => row[h] = values[i]);
-        numericFields.forEach(key => row[key] = +row[key] || 0);
-        row.compensation_status_name = row.compensation_status_name || "补差成功";
         return row;
-      }).filter(row => row.date);
+      }));
+    }
+
+    async function parseWorkbook(file) {
+      if (!window.XLSX) {
+        alert("Excel 解析组件没有加载成功，请确认 xlsx.full.min.js 和 index.html 在同一文件夹。");
+        return [];
+      }
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const refs = Object.keys(sheet).filter(key => !key.startsWith("!"));
+      if (refs.length) {
+        const range = {
+          s: { r: Number.POSITIVE_INFINITY, c: Number.POSITIVE_INFINITY },
+          e: { r: 0, c: 0 }
+        };
+        refs.forEach(ref => {
+          const cell = XLSX.utils.decode_cell(ref);
+          range.s.r = Math.min(range.s.r, cell.r);
+          range.s.c = Math.min(range.s.c, cell.c);
+          range.e.r = Math.max(range.e.r, cell.r);
+          range.e.c = Math.max(range.e.c, cell.c);
+        });
+        sheet["!ref"] = XLSX.utils.encode_range({
+          s: range.s,
+          e: range.e
+        });
+      }
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: false });
+      return toStandardRows(rows);
     }
 
     ["startDate","endDate"].forEach(id => {
@@ -1451,10 +1606,12 @@
     $("csvFile").addEventListener("change", async event => {
       const file = event.target.files[0];
       if (!file) return;
-      const text = await file.text();
-      const rows = parseCsv(text);
+      const ext = file.name.split(".").pop().toLowerCase();
+      const rows = ext === "xlsx" || ext === "xls"
+        ? await parseWorkbook(file)
+        : parseCsv(await file.text());
       if (!rows.length) {
-        alert("没有解析到数据。请确认 CSV 表头包含 date 等字段。");
+        alert("没有解析到数据。请确认文件包含退货结束日期，或使用看板标准字段。");
         return;
       }
       data = rows;
