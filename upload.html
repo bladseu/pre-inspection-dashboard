@@ -367,8 +367,10 @@
         <a href="index.html">首页总览</a>
         <a href="index.html#comparison">预质检对比</a>
         <a href="index.html#property">属性项分析</a>
+        <a href="index.html#efficiency">人效分析</a>
         <a href="index.html#ai">AI 分析</a>
         <a class="active" href="upload.html">数据导入</a>
+        <a href="index.html#dictionary">分类字典</a>
       </nav>
     </aside>
 
@@ -477,6 +479,7 @@
     const metaStorageKey = "preInspectionCompensationImportMeta";
     const importHistoryKey = "preInspectionCompensationImportHistory";
     const fields = ["date","inspection_type","channel","submit_product_category_name","diff_value_names","diff_value_group","diff_name_names","inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","compensation_status_name"];
+    const storedFields = [...fields, "observer_name"];
     const numericFields = ["inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num"];
     const $ = id => document.getElementById(id);
     const fmtNum = n => Math.round(n || 0).toLocaleString("zh-CN");
@@ -539,6 +542,7 @@
       return [
         row.date,
         row.inspection_type,
+        row.observer_name,
         row.channel,
         row.submit_product_category_name,
         row.diff_value_names,
@@ -557,6 +561,7 @@
           grouped[key] = {
             date: row.date,
             inspection_type: row.inspection_type || "未填写",
+            observer_name: row.observer_name || "未识别",
             channel: row.channel || "未填写",
             submit_product_category_name: row.submit_product_category_name || "未填写",
             diff_value_names: row.diff_value_names || "",
@@ -586,6 +591,7 @@
           fields.forEach(field => standard[field] = cleanValue(row[field]));
           numericFields.forEach(key => standard[key] = +standard[key] || 0);
           standard.date = normalizeDate(standard.date);
+          standard.observer_name = standard.observer_name || "未识别";
           standard.compensation_status_name = normalizeCompensationStatus(standard.compensation_status_name);
           standard.diff_value_group = standard.diff_value_group || diffValueGroup(standard.diff_value_names);
           return standard;
@@ -601,9 +607,12 @@
         const isTriggered = status !== "未补差" && isCompensationStage;
         const isAccepted = status === "补差成功" && isCompensationStage;
         const diffValueNames = cleanValue(row["在线变动属性值-终态"]);
+        const firstObserver = cleanValue(row["第一次在线审核人员"]);
+        const secondObserver = cleanValue(row["第二次在线审核人员"]);
         return {
           date,
-          inspection_type: normalizeInspectionType(row["第一次在线审核人员"], row["第二次在线审核人员"]),
+          inspection_type: normalizeInspectionType(firstObserver, secondObserver),
+          observer_name: secondObserver || firstObserver || "未识别",
           channel: normalizeChannel(row["退损归属"]),
           submit_product_category_name: cleanValue(row["提交品类"]) || "未填写",
           diff_value_names: diffValueNames,
@@ -719,7 +728,7 @@
         dateRange: dates.length ? `${dates[0]} ~ ${dates[dates.length - 1]}` : "",
         source: file.name.toLowerCase().endsWith(".csv") ? "CSV import" : "Excel import"
       };
-      localStorage.setItem(dataStorageKey, JSON.stringify(rows));
+      localStorage.setItem(dataStorageKey, JSON.stringify(rows.map(row => storedFields.map(field => row[field] ?? ""))));
       localStorage.setItem(metaStorageKey, JSON.stringify(meta));
       saveHistory([meta, ...loadHistory()]);
       render();

@@ -862,6 +862,12 @@
     td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
     .empty { color: #64748b; border: 1px dashed #cbd5e1; border-radius: 18px; padding: 24px; text-align: center; }
+    .module-section.hidden { display: none; }
+    .nav button[data-module].active {
+      background: linear-gradient(90deg, rgba(34, 211, 238, 0.22), rgba(14, 165, 233, 0.08));
+      color: #67e8f9;
+      box-shadow: inset 4px 0 0 #22d3ee;
+    }
 
     @media (max-width: 1100px) {
       .app { grid-template-columns: 1fr; }
@@ -900,11 +906,13 @@
         </div>
       </div>
       <div class="nav">
-        <button class="active" type="button">首页总览</button>
-        <button type="button">预质检对比</button>
-        <button type="button">属性项分析</button>
-        <button type="button">AI 分析</button>
+        <button class="active" type="button" data-module="home">首页</button>
+        <button type="button" data-module="compare">对比分析</button>
+        <button type="button" data-module="property">属性项分析</button>
+        <button type="button" data-module="efficiency">人效分析</button>
+        <button type="button" data-module="ai">AI 分析</button>
         <a href="upload.html">数据导入</a>
+        <button type="button" data-module="dictionary">分类字典</button>
       </div>
     </aside>
 
@@ -1031,11 +1039,11 @@
         </div>
       </section>
 
-      <section class="cards" id="kpis"></section>
+      <section class="cards module-section" data-modules="home" id="kpis"></section>
 
-      <section class="spotlight-grid" id="propertySpotlight"></section>
+      <section class="spotlight-grid module-section" data-modules="property" id="propertySpotlight"></section>
 
-      <section class="panel">
+      <section class="panel module-section" data-modules="property">
         <div class="panel-head">
           <div>
             <p class="eyebrow">Property Detail</p>
@@ -1047,7 +1055,7 @@
         <div id="propertyDetailTable"></div>
       </section>
 
-      <section class="panel">
+      <section class="panel module-section" data-modules="property">
         <div class="panel-head">
           <div>
             <p class="eyebrow">Amount Matrix</p>
@@ -1059,7 +1067,7 @@
         <div id="amountMatrix"></div>
       </section>
 
-      <section class="panel">
+      <section class="panel module-section" data-modules="property">
         <div class="panel-head">
           <div>
             <p class="eyebrow">Accept Rate Matrix</p>
@@ -1071,7 +1079,7 @@
         <div id="acceptRateMatrix"></div>
       </section>
 
-      <section class="panel">
+      <section class="panel module-section" data-modules="ai">
         <div class="panel-head">
           <div>
             <p class="eyebrow">AI Analysis</p>
@@ -1083,7 +1091,7 @@
         <div id="aiAnalysis"></div>
       </section>
 
-      <section class="grid">
+      <section class="grid module-section" data-modules="home compare">
         <div class="panel">
           <div class="panel-head">
             <div>
@@ -1112,7 +1120,7 @@
         </div>
       </section>
 
-      <section class="grid">
+      <section class="grid module-section" data-modules="compare">
         <div class="panel">
           <div class="panel-head">
             <div>
@@ -1134,6 +1142,30 @@
           </div>
           <div class="ranking" id="diffRank"></div>
         </div>
+      </section>
+
+      <section class="panel module-section hidden" data-modules="efficiency">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Efficiency</p>
+            <h2>人效分析</h2>
+            <p class="panel-sub">按在线审核人员统计质检量、补差触发量、成功量和补差金额。上传新格式 Excel 后会自动识别第一次/第二次在线审核人员。</p>
+          </div>
+          <div class="pill" id="efficiencyCount">- 人</div>
+        </div>
+        <div id="efficiencyTable"></div>
+      </section>
+
+      <section class="panel module-section hidden" data-modules="dictionary">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Dictionary</p>
+            <h2>分类字典</h2>
+            <p class="panel-sub">展示当前看板使用的字段映射和归类规则，方便核对导入数据口径。</p>
+          </div>
+          <div class="pill">字段规则</div>
+        </div>
+        <div id="dictionaryTable"></div>
       </section>
     </main>
   </div>
@@ -1194,6 +1226,7 @@
     const metaStorageKey = "preInspectionCompensationImportMeta";
     const importHistoryKey = "preInspectionCompensationImportHistory";
     const fields = ["date","inspection_type","channel","submit_product_category_name","diff_value_names","diff_value_group","diff_name_names","inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","compensation_status_name"];
+    const storedFields = [...fields, "observer_name"];
     const numericFields = ["inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num"];
 
     const fmtNum = n => Math.round(n || 0).toLocaleString("zh-CN");
@@ -1738,6 +1771,93 @@
       ` : `<div class="empty">暂无对比数据</div>`;
     }
 
+    function renderEfficiencyTable(rows) {
+      const grouped = groupBy(rows, "observer_name");
+      const ranked = Object.keys(grouped)
+        .filter(name => name !== "未识别" && name !== "系统")
+        .map(name => ({ name, ...metrics(grouped[name]) }))
+        .sort((a, b) => b.inspection - a.inspection || b.amount - a.amount);
+      $("efficiencyCount").textContent = `${ranked.length} 人`;
+      $("efficiencyTable").innerHTML = ranked.length ? `
+        <div class="detail-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>审核人员</th>
+                <th class="num">质检量</th>
+                <th class="num">补差触发</th>
+                <th class="num">补差成功</th>
+                <th class="num">触发率</th>
+                <th class="num">成功率</th>
+                <th class="num">补差金额</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${ranked.map(item => `
+                <tr>
+                  <td>${item.name}</td>
+                  <td class="num">${fmtNum(item.inspection)}</td>
+                  <td class="num">${fmtNum(item.trigger)}</td>
+                  <td class="num">${fmtNum(item.accept)}</td>
+                  <td class="num">${fmtRate(item.triggerRate)}</td>
+                  <td class="num">${fmtRate(item.acceptRate)}</td>
+                  <td class="num">${fmtMoney(item.amount)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      ` : `<div class="empty">暂无人员维度数据。请导入包含“第一次在线审核人员 / 第二次在线审核人员”的新格式 Excel。</div>`;
+    }
+
+    function renderDictionaryTable() {
+      const rows = [
+        ["日期", "退货结束日期", "统一转成 YYYY-MM-DD，空日期不进入看板趋势和矩阵"],
+        ["质检类型", "第一次/第二次在线审核人员", "任一审核人员不是系统且不为空，则归为预质检，否则为非预质检"],
+        ["渠道", "退损归属", "包含 OPT/C2B/POP 分别归为 01_OPT/02_C2B/03_POP，其他归为 04_其他"],
+        ["属性归类", "在线变动属性值-终态", "单项保留原值，包含英文分号或中文分号时归为多项，空值为未填写"],
+        ["补差状态", "补差状态", "取消补差严格通过补差状态=取消补差识别，空值归为未补差"],
+        ["补差金额", "补差金额", "在线审核和在线审核申诉节点计入；实物审核节点排除"],
+        ["补差触发量", "补差状态 + 补差节点", "补差状态非空且不是实物审核，计为触发"],
+        ["补差成功量", "补差状态", "补差状态=补差成功且不是实物审核，计为成功"]
+      ];
+      $("dictionaryTable").innerHTML = `
+        <div class="detail-table-wrap">
+          <table>
+            <thead>
+              <tr><th>看板字段</th><th>来源字段</th><th>规则说明</th></tr>
+            </thead>
+            <tbody>
+              ${rows.map(row => `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td></tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function setModule(moduleName) {
+      document.querySelectorAll("[data-module]").forEach(button => {
+        button.classList.toggle("active", button.dataset.module === moduleName);
+      });
+      document.querySelectorAll(".module-section").forEach(section => {
+        const modules = (section.dataset.modules || "").split(/\s+/);
+        section.classList.toggle("hidden", !modules.includes(moduleName));
+      });
+    }
+
+    function moduleFromHash() {
+      const hash = location.hash.replace("#", "");
+      const aliases = {
+        comparison: "compare",
+        compare: "compare",
+        property: "property",
+        efficiency: "efficiency",
+        ai: "ai",
+        dictionary: "dictionary"
+      };
+      return aliases[hash] || "home";
+    }
+
     function renderHeader() {
       const dates = unique("date");
       $("latestDate").textContent = dates[dates.length - 1] || "-";
@@ -1762,7 +1882,14 @@
         const savedData = JSON.parse(localStorage.getItem(dataStorageKey) || "null");
         const savedMeta = JSON.parse(localStorage.getItem(metaStorageKey) || "null");
         if (Array.isArray(savedData) && savedData.length) {
-          data = savedData;
+          data = Array.isArray(savedData[0])
+            ? savedData.map(values => {
+                const row = {};
+                storedFields.forEach((field, index) => row[field] = values[index]);
+                numericFields.forEach(key => row[key] = +row[key] || 0);
+                return row;
+              })
+            : savedData;
           currentImportMeta = savedMeta || {
             fileName: "最近上传数据",
             time: "-",
@@ -1816,6 +1943,8 @@
       renderRank(rows, "channel", "channelRank");
       renderRank(rows, "diff_value_group", "diffRank");
       renderInspectionTable(rows);
+      renderEfficiencyTable(rows);
+      renderDictionaryTable();
     }
 
     function cleanValue(value) {
@@ -1872,6 +2001,7 @@
       return [
         row.date,
         row.inspection_type,
+        row.observer_name,
         row.channel,
         row.submit_product_category_name,
         row.diff_value_names,
@@ -1890,6 +2020,7 @@
           grouped[key] = {
             date: row.date,
             inspection_type: row.inspection_type || "未填写",
+            observer_name: row.observer_name || "未识别",
             channel: row.channel || "未填写",
             submit_product_category_name: row.submit_product_category_name || "未填写",
             diff_value_names: row.diff_value_names || "",
@@ -1919,6 +2050,7 @@
           fields.forEach(field => standard[field] = cleanValue(row[field]));
           numericFields.forEach(key => standard[key] = +standard[key] || 0);
           standard.date = normalizeDate(standard.date);
+          standard.observer_name = standard.observer_name || "未识别";
           standard.compensation_status_name = normalizeCompensationStatus(standard.compensation_status_name);
           standard.diff_value_group = standard.diff_value_group || diffValueGroup(standard.diff_value_names);
           return standard;
@@ -1934,9 +2066,12 @@
         const isTriggered = status !== "未补差" && isCompensationStage;
         const isAccepted = status === "补差成功" && isCompensationStage;
         const diffValueNames = cleanValue(row["在线变动属性值-终态"]);
+        const firstObserver = cleanValue(row["第一次在线审核人员"]);
+        const secondObserver = cleanValue(row["第二次在线审核人员"]);
         return {
           date,
-          inspection_type: normalizeInspectionType(row["第一次在线审核人员"], row["第二次在线审核人员"]),
+          inspection_type: normalizeInspectionType(firstObserver, secondObserver),
+          observer_name: secondObserver || firstObserver || "未识别",
           channel: normalizeChannel(row["退损归属"]),
           submit_product_category_name: cleanValue(row["提交品类"]) || "未填写",
           diff_value_names: diffValueNames,
@@ -2015,7 +2150,7 @@
       currentImportMeta = meta;
       const history = [meta, ...loadImportHistory()];
       saveImportHistory(history);
-      localStorage.setItem(dataStorageKey, JSON.stringify(rows));
+      localStorage.setItem(dataStorageKey, JSON.stringify(rows.map(row => storedFields.map(field => row[field] ?? ""))));
       localStorage.setItem(metaStorageKey, JSON.stringify(meta));
     }
 
@@ -2064,6 +2199,17 @@
 
     document.addEventListener("click", () => closeMultiMenus());
 
+    document.querySelectorAll("[data-module]").forEach(button => {
+      button.addEventListener("click", () => {
+        const moduleName = button.dataset.module;
+        setModule(moduleName);
+        const hash = moduleName === "home" ? "" : `#${moduleName}`;
+        history.replaceState(null, "", `${location.pathname}${hash}`);
+      });
+    });
+
+    window.addEventListener("hashchange", () => setModule(moduleFromHash()));
+
     $("importDataBtn").addEventListener("click", () => $("csvFile").click());
     $("downloadTemplateBtn").addEventListener("click", downloadTemplate);
     $("clearDataBtn").addEventListener("click", () => {
@@ -2106,6 +2252,7 @@
 
     loadStoredDataset();
     initFilters();
+    setModule(moduleFromHash());
     render();
   </script>
 </body>
