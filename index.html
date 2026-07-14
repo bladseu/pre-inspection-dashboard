@@ -533,7 +533,7 @@
 
     .cards {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 16px;
       margin-bottom: 18px;
     }
@@ -1019,9 +1019,9 @@
               <div class="import-stats">
                 <div class="import-stat"><span>日期字段</span><strong>退货结束日期</strong></div>
                 <div class="import-stat"><span>状态字段</span><strong>补差状态</strong></div>
-                <div class="import-stat"><span>金额字段</span><strong>补差金额</strong></div>
+                <div class="import-stat"><span>金额字段</span><strong>退货/P1/补差</strong></div>
               </div>
-              <p>“取消补差”严格通过补差状态识别；属性多项会自动归类为“多项”。</p>
+              <p>“取消补差”严格通过补差状态识别；挽回损失=提交退货金额-售后审核报告P1价-补差金额。</p>
             </div>
           </div>
         </div>
@@ -1210,7 +1210,8 @@
       compensation_trigger_cnt: row[8],
       compensation_accept_cnt: row[9],
       compensation_num: row[10],
-      compensation_status_name: row[11] || "补差成功"
+      compensation_status_name: row[11] || "补差成功",
+      recovery_loss_num: 0
     }));
 
     let data = sampleData;
@@ -1225,9 +1226,10 @@
     const dataStorageKey = "preInspectionCompensationDataset";
     const metaStorageKey = "preInspectionCompensationImportMeta";
     const importHistoryKey = "preInspectionCompensationImportHistory";
-    const fields = ["date","inspection_type","channel","submit_product_category_name","diff_value_names","diff_value_group","diff_name_names","inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","compensation_status_name"];
+    const fields = ["date","inspection_type","channel","submit_product_category_name","diff_value_names","diff_value_group","diff_name_names","inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","recovery_loss_num","compensation_status_name"];
     const storedFields = [...fields, "observer_name"];
-    const numericFields = ["inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num"];
+    const legacyStoredFields = ["date","inspection_type","channel","submit_product_category_name","diff_value_names","diff_value_group","diff_name_names","inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","compensation_status_name","observer_name"];
+    const numericFields = ["inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","recovery_loss_num"];
 
     const fmtNum = n => Math.round(n || 0).toLocaleString("zh-CN");
     const fmtMoney = n => "¥" + Math.round(n || 0).toLocaleString("zh-CN");
@@ -1368,11 +1370,13 @@
       const trigger = sum(rows, "compensation_trigger_cnt");
       const accept = sum(rows, "compensation_accept_cnt");
       const amount = sum(rows, "compensation_num");
+      const recoveryLoss = sum(rows, "recovery_loss_num");
       return {
         inspection,
         trigger,
         accept,
         amount,
+        recoveryLoss,
         triggerRate: inspection ? trigger / inspection : 0,
         acceptRate: trigger ? accept / trigger : 0,
         avgAmount: (accept || trigger) ? amount / (accept || trigger) : 0
@@ -1385,7 +1389,8 @@
         ["质检量", fmtNum(m.inspection), `${fmtNum(rows.length)} 条聚合记录`, "#0f172a", "量"],
         ["补差触发率", fmtRate(m.triggerRate), `触发 ${fmtNum(m.trigger)} 单`, "#2563eb", "触"],
         ["补差成功率", fmtRate(m.acceptRate), `成功 ${fmtNum(m.accept)} 单`, "#059669", "成"],
-        ["补差金额", fmtMoney(m.amount), `单均 ${fmtMoney(m.avgAmount)}`, "#f59e0b", "¥"]
+        ["补差金额", fmtMoney(m.amount), `单均 ${fmtMoney(m.avgAmount)}`, "#f59e0b", "¥"],
+        ["挽回损失", fmtMoney(m.recoveryLoss), "退货金额 - P1价 - 补差金额", "#0ea5e9", "回"]
       ];
       $("kpis").innerHTML = cards.map(([title, value, hint, color, icon]) => `
         <div class="kpi">
@@ -1491,6 +1496,7 @@
             <div class="spotlight-value">${isAmount ? fmtMoney(item.amount) : fmtNum(item.trigger) + " 单"}</div>
             <div class="spotlight-meta">
               <span>补差金额 ${fmtMoney(item.amount)}</span>
+              <span>挽回损失 ${fmtMoney(item.recoveryLoss)}</span>
               <span>触发 ${fmtNum(item.trigger)} 单</span>
               <span>成功 ${fmtNum(item.accept)} 单</span>
               <span>触发率 ${fmtRate(item.triggerRate)}</span>
@@ -1521,6 +1527,7 @@
                 <th>排名</th>
                 <th>属性</th>
                 <th class="num">补差金额</th>
+                <th class="num">挽回损失</th>
                 <th class="num">补差量</th>
                 <th class="num">成功量</th>
                 <th class="num">质检量</th>
@@ -1534,6 +1541,7 @@
                   <td>${index + 1}</td>
                   <td>${item.name}</td>
                   <td class="num">${fmtMoney(item.amount)}</td>
+                  <td class="num">${fmtMoney(item.recoveryLoss)}</td>
                   <td class="num">${fmtNum(item.trigger)}</td>
                   <td class="num">${fmtNum(item.accept)}</td>
                   <td class="num">${fmtNum(item.inspection)}</td>
@@ -1705,11 +1713,11 @@
 
       const summary = [
         `当前筛选范围质检量 ${fmtNum(m.inspection)}，补差触发 ${fmtNum(m.trigger)} 单，触发率 ${fmtRate(m.triggerRate)}。`,
-        `补差成功 ${fmtNum(m.accept)} 单，成功率 ${fmtRate(m.acceptRate)}，累计补差金额 ${fmtMoney(m.amount)}。`,
+        `补差成功 ${fmtNum(m.accept)} 单，成功率 ${fmtRate(m.acceptRate)}，累计补差金额 ${fmtMoney(m.amount)}，挽回损失 ${fmtMoney(m.recoveryLoss)}。`,
         trendText
       ];
       const drivers = [
-        propTop[0] ? `补差金额最高属性为「${propTop[0].name}」，金额 ${fmtMoney(propTop[0].amount)}，占当前总额 ${fmtRate(amountShare)}。` : "暂无属性维度驱动项。",
+        propTop[0] ? `补差金额最高属性为「${propTop[0].name}」，金额 ${fmtMoney(propTop[0].amount)}，挽回损失 ${fmtMoney(propTop[0].recoveryLoss)}。` : "暂无属性维度驱动项。",
         channelTop[0] ? `补差金额最高渠道为「${channelTop[0].name}」，金额 ${fmtMoney(channelTop[0].amount)}，触发率 ${fmtRate(channelTop[0].triggerRate)}。` : "暂无渠道维度驱动项。",
         inspectionTop[0] ? `当前补差金额主要来自「${inspectionTop[0].name}」，金额 ${fmtMoney(inspectionTop[0].amount)}。` : "暂无质检类型维度驱动项。"
       ];
@@ -1753,7 +1761,7 @@
         <table>
           <thead>
             <tr>
-              <th>类型</th><th class="num">质检量</th><th class="num">触发率</th><th class="num">成功率</th><th class="num">补差金额</th>
+              <th>类型</th><th class="num">质检量</th><th class="num">触发率</th><th class="num">成功率</th><th class="num">补差金额</th><th class="num">挽回损失</th>
             </tr>
           </thead>
           <tbody>
@@ -1764,6 +1772,7 @@
                 <td class="num">${fmtRate(r.triggerRate)}</td>
                 <td class="num">${fmtRate(r.acceptRate)}</td>
                 <td class="num">${fmtMoney(r.amount)}</td>
+                <td class="num">${fmtMoney(r.recoveryLoss)}</td>
               </tr>
             `).join("")}
           </tbody>
@@ -1790,6 +1799,7 @@
                 <th class="num">触发率</th>
                 <th class="num">成功率</th>
                 <th class="num">补差金额</th>
+                <th class="num">挽回损失</th>
               </tr>
             </thead>
             <tbody>
@@ -1802,6 +1812,7 @@
                   <td class="num">${fmtRate(item.triggerRate)}</td>
                   <td class="num">${fmtRate(item.acceptRate)}</td>
                   <td class="num">${fmtMoney(item.amount)}</td>
+                  <td class="num">${fmtMoney(item.recoveryLoss)}</td>
                 </tr>
               `).join("")}
             </tbody>
@@ -1818,6 +1829,7 @@
         ["属性归类", "在线变动属性值-终态", "单项保留原值，包含英文分号或中文分号时归为多项，空值为未填写"],
         ["补差状态", "补差状态", "取消补差严格通过补差状态=取消补差识别，空值归为未补差"],
         ["补差金额", "补差金额", "在线审核和在线审核申诉节点计入；实物审核节点排除"],
+        ["挽回损失", "提交退货金额 / 售后审核报告P1价 / 补差金额", "挽回损失 = 提交退货金额 - 售后审核报告P1价 - 补差金额"],
         ["补差触发量", "补差状态 + 补差节点", "补差状态非空且不是实物审核，计为触发"],
         ["补差成功量", "补差状态", "补差状态=补差成功且不是实物审核，计为成功"]
       ];
@@ -1885,7 +1897,9 @@
           data = Array.isArray(savedData[0])
             ? savedData.map(values => {
                 const row = {};
-                storedFields.forEach((field, index) => row[field] = values[index]);
+                const schema = values.length === legacyStoredFields.length ? legacyStoredFields : storedFields;
+                schema.forEach((field, index) => row[field] = values[index]);
+                if (row.recovery_loss_num == null) row.recovery_loss_num = 0;
                 numericFields.forEach(key => row[key] = +row[key] || 0);
                 return row;
               })
@@ -1978,7 +1992,7 @@
 
     function normalizeCompensationStatus(value) {
       const text = cleanValue(value);
-      if (!text) return "未补差";
+      if (!text || text === "未知") return "未补差";
       if (text.includes("取消补差")) return "取消补差";
       if (text.includes("补差成功")) return "补差成功";
       return text;
@@ -2030,6 +2044,7 @@
             compensation_trigger_cnt: 0,
             compensation_accept_cnt: 0,
             compensation_num: 0,
+            recovery_loss_num: 0,
             compensation_status_name: row.compensation_status_name || "未补差"
           };
         }
@@ -2037,6 +2052,7 @@
         grouped[key].compensation_trigger_cnt += +row.compensation_trigger_cnt || 0;
         grouped[key].compensation_accept_cnt += +row.compensation_accept_cnt || 0;
         grouped[key].compensation_num += +row.compensation_num || 0;
+        grouped[key].recovery_loss_num += +row.recovery_loss_num || 0;
       });
       return Object.values(grouped);
     }
@@ -2062,6 +2078,9 @@
         const status = normalizeCompensationStatus(row["补差状态"]);
         const stage = cleanValue(row["补差节点"]);
         const amount = +cleanValue(row["补差金额"]) || 0;
+        const submitReturnAmount = +cleanValue(row["提交退货金额"]) || 0;
+        const p1Amount = +cleanValue(row["售后审核报告P1价"]) || 0;
+        const recoveryLoss = submitReturnAmount - p1Amount - amount;
         const isCompensationStage = stage !== "实物审核";
         const isTriggered = status !== "未补差" && isCompensationStage;
         const isAccepted = status === "补差成功" && isCompensationStage;
@@ -2081,6 +2100,7 @@
           compensation_trigger_cnt: isTriggered ? 1 : 0,
           compensation_accept_cnt: isAccepted ? 1 : 0,
           compensation_num: isTriggered ? amount : 0,
+          recovery_loss_num: recoveryLoss,
           compensation_status_name: status
         };
       });
@@ -2167,7 +2187,9 @@
         "回收商id",
         "第一次在线审核人员",
         "第二次在线审核人员",
-        "补差金额"
+        "补差金额",
+        "提交退货金额",
+        "售后审核报告P1价"
       ];
       const example = [
         "2026-07-13",
@@ -2181,7 +2203,9 @@
         "8779181",
         "张雪",
         "",
-        "13"
+        "13",
+        "479",
+        "483"
       ];
       const csv = "\ufeff" + headers.join(",") + "\n" + example.join(",");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });

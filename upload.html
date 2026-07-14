@@ -449,9 +449,9 @@
             <div class="stats">
               <div class="stat"><span>日期字段</span><strong>退货结束日期</strong></div>
               <div class="stat"><span>状态字段</span><strong>补差状态</strong></div>
-              <div class="stat"><span>金额字段</span><strong>补差金额</strong></div>
+              <div class="stat"><span>金额字段</span><strong>退货/P1/补差</strong></div>
             </div>
-            <p>“取消补差”严格通过补差状态识别；属性多项会自动归类为“多项”。</p>
+            <p>“取消补差”严格通过补差状态识别；挽回损失=提交退货金额-售后审核报告P1价-补差金额。</p>
           </div>
           <div class="actions">
             <a class="btn blue" href="index.html">返回看板</a>
@@ -478,9 +478,9 @@
     const dataStorageKey = "preInspectionCompensationDataset";
     const metaStorageKey = "preInspectionCompensationImportMeta";
     const importHistoryKey = "preInspectionCompensationImportHistory";
-    const fields = ["date","inspection_type","channel","submit_product_category_name","diff_value_names","diff_value_group","diff_name_names","inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","compensation_status_name"];
+    const fields = ["date","inspection_type","channel","submit_product_category_name","diff_value_names","diff_value_group","diff_name_names","inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","recovery_loss_num","compensation_status_name"];
     const storedFields = [...fields, "observer_name"];
-    const numericFields = ["inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num"];
+    const numericFields = ["inspection_cnt","compensation_trigger_cnt","compensation_accept_cnt","compensation_num","recovery_loss_num"];
     const $ = id => document.getElementById(id);
     const fmtNum = n => Math.round(n || 0).toLocaleString("zh-CN");
     const fmtDateTime = date => {
@@ -519,7 +519,7 @@
 
     function normalizeCompensationStatus(value) {
       const text = cleanValue(value);
-      if (!text) return "未补差";
+      if (!text || text === "未知") return "未补差";
       if (text.includes("取消补差")) return "取消补差";
       if (text.includes("补差成功")) return "补差成功";
       return text;
@@ -571,6 +571,7 @@
             compensation_trigger_cnt: 0,
             compensation_accept_cnt: 0,
             compensation_num: 0,
+            recovery_loss_num: 0,
             compensation_status_name: row.compensation_status_name || "未补差"
           };
         }
@@ -578,6 +579,7 @@
         grouped[key].compensation_trigger_cnt += +row.compensation_trigger_cnt || 0;
         grouped[key].compensation_accept_cnt += +row.compensation_accept_cnt || 0;
         grouped[key].compensation_num += +row.compensation_num || 0;
+        grouped[key].recovery_loss_num += +row.recovery_loss_num || 0;
       });
       return Object.values(grouped);
     }
@@ -603,6 +605,9 @@
         const status = normalizeCompensationStatus(row["补差状态"]);
         const stage = cleanValue(row["补差节点"]);
         const amount = +cleanValue(row["补差金额"]) || 0;
+        const submitReturnAmount = +cleanValue(row["提交退货金额"]) || 0;
+        const p1Amount = +cleanValue(row["售后审核报告P1价"]) || 0;
+        const recoveryLoss = submitReturnAmount - p1Amount - amount;
         const isCompensationStage = stage !== "实物审核";
         const isTriggered = status !== "未补差" && isCompensationStage;
         const isAccepted = status === "补差成功" && isCompensationStage;
@@ -622,6 +627,7 @@
           compensation_trigger_cnt: isTriggered ? 1 : 0,
           compensation_accept_cnt: isAccepted ? 1 : 0,
           compensation_num: isTriggered ? amount : 0,
+          recovery_loss_num: recoveryLoss,
           compensation_status_name: status
         };
       });
@@ -747,7 +753,9 @@
         "回收商id",
         "第一次在线审核人员",
         "第二次在线审核人员",
-        "补差金额"
+        "补差金额",
+        "提交退货金额",
+        "售后审核报告P1价"
       ];
       const example = [
         "2026-07-13",
@@ -761,7 +769,9 @@
         "8779181",
         "张雪",
         "",
-        "13"
+        "13",
+        "479",
+        "483"
       ];
       const csv = "\ufeff" + headers.join(",") + "\n" + example.join(",");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
